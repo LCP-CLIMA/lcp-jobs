@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayState, findOverlap, firstFree, freeBanner, googleTemplateUrl, weekdayOf } from "./calendar";
+import { confirmWhatsAppText, dayState, findOverlap, firstFree, freeBanner, googleTemplateUrl, reminderWhatsAppText, waDigits, weekdayOf, whatsappLink } from "./calendar";
 import { defaultSettings } from "./defaults";
 import type { Booking } from "./types";
 
@@ -47,5 +47,17 @@ describe("calendar", () => {
     const url = googleTemplateUrl(booking({}));
     expect(url).toContain("ctz=Europe%2FTirane");
     expect(url).toContain("20261222T083000");
+  });
+
+  it("normalizes Albanian phones and writes the confirmation and reminder texts", () => {
+    expect(waDigits("069 852 7648")).toBe("355698527648");
+    expect(waDigits("+355 69 852 7648")).toBe("355698527648");
+    expect(waDigits("00355698527648")).toBe("355698527648");
+    expect(waDigits("698527648")).toBe("355698527648");
+    const withAddress = booking({});
+    expect(confirmWhatsAppText(withAddress)).toBe("Përshëndetje Ana, konfirmojmë terminin tuaj me L.C.P CLIMA për Pastrim AC më 22/12/2026 në orën 08:30, në adresën: Shkodër. Për çdo ndryshim na shkruani ose na telefononi në +355 69 852 7648. Faleminderit!");
+    expect(reminderWhatsAppText(booking({ address: "" }))).toBe("Përshëndetje Ana, ju kujtojmë terminin tuaj me L.C.P CLIMA për Pastrim AC më 22/12/2026 në orën 08:30. Ju lutemi na konfirmoni nëse orari mbetet në fuqi. Faleminderit!");
+    expect(whatsappLink("0690000000", "Përshëndetje")).toBe("https://wa.me/355690000000?text=P%C3%ABrsh%C3%ABndetje");
+    expect(whatsappLink("", "Përshëndetje")).toBe("https://wa.me/?text=P%C3%ABrsh%C3%ABndetje");
   });
 });

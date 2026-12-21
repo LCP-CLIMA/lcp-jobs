@@ -133,6 +133,11 @@ img { max-width: 100%; }
 .slot.booked { display: flex; flex-direction: column; gap: 8px; }
 .slot-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .slot-actions .btn, .slot-actions a.btn { min-height: 44px; display: inline-flex; align-items: center; }
+.wa-block { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wa-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.wa-actions .btn { width: 100%; min-height: 48px; justify-content: center; text-align: center; text-decoration: none; }
+.wa-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.wa-badge { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 8px; border-radius: 999px; background: #e7f6ec; color: #157a32; font-size: 13px; font-weight: 700; }
 .badge { font-size: 14px; font-weight: 700; color: var(--navy); }
 .dialog.stack { max-height: 86dvh; overflow: auto; }
 .stepper-line { display: flex; align-items: center; gap: 8px; }

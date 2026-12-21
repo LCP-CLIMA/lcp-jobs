@@ -8,6 +8,8 @@ import {
   bookingIcs,
   busyOn,
   calendarOf,
+  clearWaSent,
+  confirmWhatsAppText,
   dayState,
   endClock,
   findOverlap,
@@ -15,12 +17,17 @@ import {
   freeBanner,
   googleAsBookings,
   googleTemplateUrl,
+  markWaSent,
   pullGoogle,
   pushGoogle,
+  reminderWhatsAppText,
   slotTaken,
   tiraneNow,
+  waSentOf,
+  waStamp,
   weekdayOf,
   whatsappLink,
+  type WaSent,
 } from "../lib/calendar";
 import { deleteBooking, saveBooking } from "../lib/db";
 import { formatDate } from "../lib/format";
@@ -113,6 +120,7 @@ export function CalendarScreen({
 
   async function remove(booking: Booking) {
     await deleteBooking(booking.id);
+    clearWaSent(booking.id);
     onBookings(bookings.filter((item) => item.id !== booking.id));
     if (booking.googleEventId && cal.googleUrl && cal.googleToken) {
       try { await pushGoogle(settings, "delete", booking); } catch { setSyncNote("U fshi në telefon. Fshirja te Google Calendar dështoi."); }
@@ -262,9 +270,9 @@ function BookedCard({
       <p>{range}{booking.address ? ` · ${booking.address}` : ""}</p>
       {booking.source === "job" ? <p className="hint">Nga Shërbime & Montime</p> : null}
       {booking.source === "google" ? <p className="hint">Nga Google Calendar</p> : null}
+      <WhatsAppActions booking={booking} />
       <div className="slot-actions">
         {booking.phone ? <a className="btn" href={`tel:${booking.phone}`}>Telefono</a> : null}
-        {booking.phone ? <a className="btn" href={whatsappLink(booking.phone)} target="_blank" rel="noreferrer">WhatsApp</a> : null}
         {booking.source === "job" && booking.jobId ? <button type="button" className="btn" onClick={() => onOpenJob(booking.jobId!)}>Hap punën</button> : null}
         {!booking.source || booking.source === "app" ? <button type="button" className="btn" onClick={onEdit}>Ndrysho</button> : null}
         {!booking.source || booking.source === "app" ? <button type="button" className="btn danger" data-testid={`delete-${booking.id}`} onClick={onDelete}>Fshi</button> : null}
@@ -272,6 +280,42 @@ function BookedCard({
         <button type="button" className="btn" onClick={onIcs}>Shkarko .ics</button>
       </div>
     </article>
+  );
+}
+
+function WhatsAppActions({ booking }: { booking: Booking }) {
+  const [sent, setSent] = useState<WaSent>(() => waSentOf(booking.id));
+  return (
+    <div className="wa-block">
+      <div className="wa-actions">
+        <a
+          className="btn gold"
+          data-testid={`wa-confirm-${booking.id}`}
+          href={whatsappLink(booking.phone, confirmWhatsAppText(booking))}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => setSent(markWaSent(booking.id, "confirm"))}
+        >
+          Konfirmo (WhatsApp)
+        </a>
+        <a
+          className="btn"
+          data-testid={`wa-reminder-${booking.id}`}
+          href={whatsappLink(booking.phone, reminderWhatsAppText(booking))}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => setSent(markWaSent(booking.id, "reminder"))}
+        >
+          Kujtesë (WhatsApp)
+        </a>
+      </div>
+      {sent.confirm || sent.reminder ? (
+        <div className="wa-badges">
+          {sent.confirm ? <span className="wa-badge" data-testid={`wa-confirm-badge-${booking.id}`}>Konfirmuar ✓ · {waStamp(sent.confirm)}</span> : null}
+          {sent.reminder ? <span className="wa-badge" data-testid={`wa-reminder-badge-${booking.id}`}>Kujtesë dërguar · {waStamp(sent.reminder)}</span> : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -326,6 +370,7 @@ function BookingForm({
           <textarea value={draft.notes} onChange={(event) => onChange({ ...draft, notes: event.target.value })} />
         </Field>
         {clash ? <p className="warn" data-testid="overlap-warning">Kjo orë përplaset me një rezervim tjetër: {clash.customerName}, {clash.blocksDay ? "gjithë dita" : `${clash.start}–${endClock(clash.start, clash.durationMin)}`}.</p> : null}
+        {draft.customerName.trim() ? <WhatsAppActions booking={draft} /> : null}
         <button type="button" className="btn gold" data-testid="save-booking" disabled={!canSave} onClick={onSave}>Ruaj</button>
         {onDelete ? <button type="button" className="btn danger" data-testid="delete-booking" onClick={onDelete}>Fshi</button> : null}
         <button type="button" className="btn" onClick={onClose}>Mbyll</button>
