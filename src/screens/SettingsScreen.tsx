@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { buildBackup, readBackup, shareOrDownload } from "../lib/backup";
 import { askPersist, getAllPhotos, getOffers, replaceAll, saveSettings, storageEstimate } from "../lib/db";
 import { APP_VERSION } from "../lib/version";
+import { WEEKDAYS, calendarOf } from "../lib/calendar";
 import type { BookItem, JobRecord, Settings } from "../lib/types";
 import { Field, Section, Toggle } from "../ui";
 
@@ -205,6 +206,52 @@ export function SettingsScreen({
           <Num label="Amortizimi, Lek/km" value={settings.depr} onChange={(depr) => update({ depr })} />
           <Num label="Sigurimi + taksa vjetore, Lek" value={settings.insYear} onChange={(insYear) => update({ insYear })} />
           <Num label="Km në vit" value={settings.kmYear} onChange={(kmYear) => update({ kmYear })} />
+        </div>
+      </Section>
+
+      <Section title="Kalendar" caption="E Shtuna është pushim. Ndrysho ditët dhe oraret kur të duash.">
+        <div className="stack">
+          {WEEKDAYS.map((day, index) => (
+            <label key={day} className="check-row">
+              <input
+                type="checkbox"
+                checked={calendarOf(settings).workDays[index]}
+                onChange={(event) => {
+                  const workDays = calendarOf(settings).workDays.slice();
+                  workDays[index] = event.target.checked;
+                  update({ calendar: { ...calendarOf(settings), workDays } });
+                }}
+              />
+              <span>{day}{calendarOf(settings).workDays[index] ? "" : " · Pushim"}</span>
+            </label>
+          ))}
+          {calendarOf(settings).slots.map((slot, index) => (
+            <div key={index} className="row">
+              <Field label="Fillimi">
+                <input type="time" value={slot.start} onChange={(event) => {
+                  const slots = calendarOf(settings).slots.map((item, itemIndex) => itemIndex === index ? { ...item, start: event.target.value } : item);
+                  update({ calendar: { ...calendarOf(settings), slots } });
+                }} />
+              </Field>
+              <Field label="Fundi">
+                <input type="time" value={slot.end} onChange={(event) => {
+                  const slots = calendarOf(settings).slots.map((item, itemIndex) => itemIndex === index ? { ...item, end: event.target.value } : item);
+                  update({ calendar: { ...calendarOf(settings), slots } });
+                }} />
+              </Field>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Sinkronizimi me Google Calendar" caption="Ngjit adresën e Apps Script dhe kodin e sigurisë. Pa to, çdo rezervim ka prapë butonin Hap në Google Calendar.">
+        <div className="stack">
+          <Field label="Adresa e Google Apps Script">
+            <input data-testid="google-url" value={calendarOf(settings).googleUrl} onChange={(event) => update({ calendar: { ...calendarOf(settings), googleUrl: event.target.value } })} />
+          </Field>
+          <Field label="Kod sigurie (Token)">
+            <input data-testid="google-token" type="password" value={calendarOf(settings).googleToken} onChange={(event) => update({ calendar: { ...calendarOf(settings), googleToken: event.target.value } })} />
+          </Field>
         </div>
       </Section>
 

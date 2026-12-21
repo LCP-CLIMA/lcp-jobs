@@ -310,6 +310,38 @@ export type Offer = {
 
 export type JobRecord = InstallJob | ServiceJob;
 
+export type BookingService = "clean" | "install" | "repair" | "quote";
+
+export type Booking = {
+  id: string;
+  customerName: string;
+  phone: string;
+  service: BookingService;
+  /** YYYY-MM-DD in Europe/Tirane. */
+  date: string;
+  /** HH:MM in Europe/Tirane. */
+  start: string;
+  durationMin: number;
+  address: string;
+  notes: string;
+  googleEventId?: string;
+  source?: "app" | "google" | "job";
+  jobId?: string;
+  /** A scheduled job with no clock time occupies the whole working day. */
+  blocksDay?: boolean;
+  createdAt: string;
+  updatedAt: string;
+  syncState?: "pending" | "synced" | "error";
+};
+
+export type CalendarSettings = {
+  /** Sunday = 0 … Saturday = 6. Saturday starts off. */
+  workDays: boolean[];
+  slots: { start: string; end: string }[];
+  googleUrl: string;
+  googleToken: string;
+};
+
 export type Settings = {
   vatReg: boolean;
   taxRate: string;
@@ -367,6 +399,7 @@ export type Settings = {
   /** Default repair-option prices copied onto new service jobs. Unknown prices stay 0. */
   repairCatalog: RepairOption[];
   priceBook: BookItem[];
+  calendar?: CalendarSettings;
 };
 
 export type PhotoRecord = {
