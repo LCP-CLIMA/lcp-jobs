@@ -306,6 +306,88 @@ export type Offer = {
    * Membership lines use the key "membership". The VAT breakdown uses "vat".
    */
   customerVisible?: Record<string, boolean>;
+  /** Size suggested by the BTU tab. The Oferta screen highlights it. */
+  btuSize?: "" | "9k" | "12k" | "18k" | "24k";
+  /** New cascading offer. Missing on offers saved before this screen. */
+  cascade?: OfferCascade;
+};
+
+export type OfferPower = "9k" | "12k" | "18k" | "24k";
+export type OfferOutdoorPower = "18k" | "21k" | "24k" | "27k" | "30k" | "36k" | "42k" | "48k";
+export type OfferMount = "wall" | "ground";
+export type OfferSide = "" | "left" | "right";
+
+export type OfferExtra = {
+  on: boolean;
+  qty: string;
+  price: string;
+};
+
+export type OfferHead = {
+  id: string;
+  size: OfferPower;
+  unitPrice: string;
+  liquid: Pipe;
+  liquidM: string;
+  liquidPrice: string;
+  suction: Pipe;
+  suctionM: string;
+  suctionPrice: string;
+  cable3M: string;
+  cable3Price: string;
+  cable5M: string;
+  cable5Price: string;
+  mount: OfferMount;
+  mountPrice: string;
+  drainM: string;
+  drainPrice: string;
+  gas: OfferExtra;
+  insulation: OfferExtra;
+  breaker: OfferExtra;
+  pump: OfferExtra;
+  pads: OfferExtra;
+  materials: string;
+  nitrogen: boolean;
+  nitrogenPrice: string;
+  coverQty: string;
+  coverPrice: string;
+  side: OfferSide;
+  sidePrice: string;
+  trunkM: string;
+  trunkPrice: string;
+  elbow45: string;
+  elbow45Price: string;
+  elbow90: string;
+  elbow90Price: string;
+  flange: string;
+  flangePrice: string;
+  coupling: string;
+  couplingPrice: string;
+};
+
+export type OfferBlock = {
+  id: string;
+  kind: "single" | "multi";
+  size: OfferPower;
+  qty: 1 | 2 | 3;
+  units: OfferHead[];
+  outdoorSize: OfferOutdoorPower;
+  outdoorPrice: string;
+  outdoorMount: OfferMount;
+  outdoorMountPrice: string;
+  outdoorPads: boolean;
+  outdoorPadsPrice: string;
+  outdoorBreaker: boolean;
+  outdoorBreakerPrice: string;
+  headCount: 2 | 3 | 4 | 5;
+  heads: OfferHead[];
+};
+
+export type OfferCascade = {
+  blocks: OfferBlock[];
+  km: string;
+  kmRate: string;
+  otherExpense: string;
 };
 
 export type JobRecord = InstallJob | ServiceJob;

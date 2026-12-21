@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import logo from "./assets/logo.jpg";
 import { COMPANY } from "./lib/company";
-import { deleteJob, deleteOffer, getOffers, loadApp, readNow, saveJob, saveOffer, saveSettings } from "./lib/db";
+import { deleteJob, deleteOffer, getOffers, loadApp, readNow, saveOffer, saveSettings } from "./lib/db";
 import type { Booking, JobRecord, Offer, Settings } from "./lib/types";
-import { createInstallJob, createServiceJob } from "./lib/defaults";
+import { createInstallJob, createOffer, createServiceJob } from "./lib/defaults";
+import { emptyCascade } from "./lib/offerCascade";
 import { emptyMoney } from "./lib/simple";
 import type { RecommendSize } from "./lib/btu";
 import { Dialog } from "./ui";
@@ -18,6 +19,7 @@ import { ProfitScreen } from "./screens/ProfitScreen";
 const SettingsScreen = lazy(() => import("./screens/SettingsScreen").then((mod) => ({ default: mod.SettingsScreen })));
 const CalendarScreen = lazy(() => import("./screens/CalendarScreen").then((mod) => ({ default: mod.CalendarScreen })));
 const OfferHost = lazy(() => import("./screens/OffersScreen").then((mod) => ({ default: mod.OfferHost })));
+const OfferHome = lazy(() => import("./screens/OffersScreen").then((mod) => ({ default: mod.OfferHome })));
 
 type MainTab = "btu" | "offers" | "jobs" | "profit" | "calendar";
 type Route =
@@ -114,16 +116,10 @@ export function App() {
   async function useSize(size: RecommendSize, target: "offer" | "install") {
     if (!settings) return;
     if (target === "offer") {
-      const created = createInstallJob(settings);
-      const job: JobRecord = {
-        ...created,
-        status: "quote",
-        notes: `BTU calculator recommended ${size}.`,
-        money: { ...emptyMoney(), size },
-      };
-      await saveJob(job);
-      setJobs((list) => [job, ...list]);
-      commit({ name: "job", id: job.id });
+      const offer = { ...createOffer(size), btuSize: size, cascade: emptyCascade(settings), notes: `Nga BTU: ${size}.` };
+      await saveOffer(offer);
+      setOffers((list) => [offer, ...list]);
+      commit({ name: "offer", id: offer.id });
       return;
     }
     const created = createInstallJob(settings);
@@ -166,7 +162,7 @@ export function App() {
           <>
             <button type="button" className="icon-btn" onClick={() => go({ name: "main", tab: route.name === "offer" || route.name === "print" || current?.status === "quote" ? "offers" : "jobs" })}>Mbrapa</button>
             <img className="brand-logo small" src={logo} alt="" />
-            <h1>{route.name === "settings" ? "Cilësimet" : route.name === "print" ? "Oferta" : current?.customerName || "Puna"}</h1>
+            <h1>{route.name === "settings" ? "Cilësimet" : route.name === "print" || route.name === "offer" ? "Oferta" : current?.customerName || "Puna"}</h1>
             <span className="spacer" />
             <button type="button" className="text-btn" onClick={() => go({ name: "settings" })}>Cilësimet</button>
           </>
@@ -186,7 +182,19 @@ export function App() {
         {error ? <p>Nuk u hap ruajtja në këtë telefon.</p> : null}
         {ready && settings && route.name === "main" && route.tab === "btu" ? <BtuScreen onUse={(size, target) => void useSize(size, target)} /> : null}
         {ready && settings && route.name === "main" && route.tab === "offers" ? (
-          <JobHome mode="offer" jobs={jobs} offers={offers} onOpen={(id) => commit({ name: "job", id })} onOpenOffer={(id) => commit({ name: "offer", id })} onNew={add} />
+          <OfferHome
+            offers={offers}
+            quoteJobs={jobs.filter((job) => job.status === "quote").map((job) => ({ id: job.id, customerName: job.customerName, date: job.date, size: job.money?.size }))}
+            onOpen={(id) => commit({ name: "offer", id })}
+            onOpenJob={(id) => commit({ name: "job", id })}
+            onNew={() => {
+              const offer = { ...createOffer(""), cascade: emptyCascade(settings) };
+              void saveOffer(offer).then(() => {
+                setOffers((list) => [offer, ...list]);
+                commit({ name: "offer", id: offer.id });
+              });
+            }}
+          />
         ) : null}
         {ready && settings && route.name === "main" && route.tab === "jobs" ? (
           <JobHome mode="work" jobs={jobs} offers={[]} onOpen={(id) => commit({ name: "job", id })} onOpenOffer={() => undefined} onNew={add} />
