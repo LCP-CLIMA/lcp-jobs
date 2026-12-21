@@ -415,7 +415,7 @@ function PipeRow({ label, pipes, pipe, meters, onPipe, onMeters }: { label: stri
       <div className="offer-pills">
         {pipes.map((item) => <button key={item} type="button" className={`chip${pipe === item ? " on" : ""}`} onClick={() => onPipe(item)}>{item}"</button>)}
       </div>
-      <MeterRow label={`${label}, m`} value={meters} onChange={onMeters} />
+      <MeterRow label={label} value={meters} onChange={onMeters} />
     </div>
   );
 }
