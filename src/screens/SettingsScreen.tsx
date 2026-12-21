@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { buildBackup, readBackup, shareOrDownload } from "../lib/backup";
 import { askPersist, getAllPhotos, getOffers, replaceAll, saveSettings, storageEstimate } from "../lib/db";
 import { APP_VERSION } from "../lib/version";
-import { WEEKDAYS, calendarOf, pullGoogle, rememberGoogleUrl } from "../lib/calendar";
+import { WEEKDAYS, calendarOf } from "../lib/calendar";
 import type { BookItem, JobRecord, Settings } from "../lib/types";
 import { Field, Section, Toggle } from "../ui";
 
@@ -244,50 +244,14 @@ export function SettingsScreen({
         </div>
       </Section>
 
-      <Section title="Sinkronizimi me Google Calendar" caption="Adresa është e plotësuar. Shkruaj kodin një herë në këtë telefon ose kompjuter dhe shtyp Sinkronizo.">
+      <Section title="Sinkronizimi me Google Calendar" caption="Për sinkronizim manual përdor Hap në Google Calendar ose Shkarko .ics te çdo rezervim. Adresa e skriptit mbetet bosh nëse nuk e vendos vetë.">
         <div className="stack">
           <Field label="Adresa e Google Apps Script">
-            <input
-              data-testid="google-url"
-              value={calendarOf(settings).googleUrl}
-              onChange={(event) => {
-                rememberGoogleUrl(event.target.value);
-                update({ calendar: { ...calendarOf(settings), googleUrl: event.target.value } });
-              }}
-            />
+            <input data-testid="google-url" value={calendarOf(settings).googleUrl} onChange={(event) => update({ calendar: { ...calendarOf(settings), googleUrl: event.target.value } })} />
           </Field>
-          <p className="hint">Mund ta ndryshosh nëse skripti ndryshon.</p>
-          <Field label="Kodi i sinkronizimit">
-            <input data-testid="google-token" type="password" autoComplete="off" value={calendarOf(settings).googleToken} onChange={(event) => update({ calendar: { ...calendarOf(settings), googleToken: event.target.value } })} />
+          <Field label="Kod sigurie (Token)">
+            <input data-testid="google-token" type="password" value={calendarOf(settings).googleToken} onChange={(event) => update({ calendar: { ...calendarOf(settings), googleToken: event.target.value } })} />
           </Field>
-          <button
-            type="button"
-            className="btn gold"
-            data-testid="sync-now"
-            onClick={() => {
-              void (async () => {
-                const cal = calendarOf(settings);
-                rememberGoogleUrl(cal.googleUrl);
-                const next = { ...settings, calendar: cal };
-                onChange(next);
-                await saveSettings(next);
-                if (!cal.googleToken.trim()) {
-                  setMessage("Shkruaj kodin e sinkronizimit.");
-                  return;
-                }
-                setMessage("Duke sinkronizuar…");
-                try {
-                  const events = await pullGoogle(next);
-                  setMessage(`U sinkronizua. ${events.length} ngjarje.`);
-                } catch (error) {
-                  setMessage(error instanceof Error ? error.message : "Sinkronizimi dështoi.");
-                }
-              })();
-            }}
-          >
-            Sinkronizo
-          </button>
-          {message ? <p className="hint" data-testid="sync-message">{message}</p> : null}
         </div>
       </Section>
 

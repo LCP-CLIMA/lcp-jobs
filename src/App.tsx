@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import logo from "./assets/logo.jpg";
 import { COMPANY } from "./lib/company";
-import { deleteJob, deleteOffer, getOffers, loadApp, readNow, saveJob, saveOffer } from "./lib/db";
+import { deleteJob, deleteOffer, getOffers, loadApp, readNow, saveJob, saveOffer, saveSettings } from "./lib/db";
 import type { Booking, JobRecord, Offer, Settings } from "./lib/types";
 import { createInstallJob, createServiceJob } from "./lib/defaults";
 import { emptyMoney } from "./lib/simple";
@@ -72,7 +72,16 @@ export function App() {
     void loadApp().then(
       async (data) => {
         setJobs(data.jobs);
-        setSettings(data.settings);
+        let settings = data.settings;
+        try {
+          localStorage.removeItem("lcp-google-url");
+          if (localStorage.getItem("lcp-clear-script-url") !== "v12" && settings.calendar?.googleUrl) {
+            settings = { ...settings, calendar: { ...settings.calendar, googleUrl: "" } };
+            void saveSettings(settings);
+          }
+          localStorage.setItem("lcp-clear-script-url", "v12");
+        } catch { /* private mode */ }
+        setSettings(settings);
         setOffers(await getOffers());
         setBookings(data.bookings);
         setReady(true);
