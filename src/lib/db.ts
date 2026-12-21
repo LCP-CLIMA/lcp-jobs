@@ -9,26 +9,28 @@ import {
   profitExample,
 } from "./defaults";
 import { makeSamplePhoto } from "./photos";
-import type { JobRecord, Offer, PhotoRecord, Settings } from "./types";
+import type { Booking, JobRecord, Offer, PhotoRecord, Settings } from "./types";
 
 interface Schema extends DBSchema {
   jobs: { key: string; value: JobRecord };
   photos: { key: string; value: PhotoRecord; indexes: { "by-job": string } };
   offers: { key: string; value: Offer };
   kv: { key: string; value: { key: string; value: Settings } };
+  bookings: { key: string; value: Booking };
 }
 
 export type Loaded = {
   jobs: JobRecord[];
   settings: Settings;
   persisted: boolean | null;
+  bookings: Booking[];
 };
 
 let opening: Promise<IDBPDatabase<Schema>> | null = null;
 
 function database(): Promise<IDBPDatabase<Schema>> {
   if (!opening) {
-    opening = openDB<Schema>("lcp-clima", 2, {
+    opening = openDB<Schema>("lcp-clima", 3, {
       upgrade(db) {
         if (!db.objectStoreNames.contains("jobs")) db.createObjectStore("jobs", { keyPath: "id" });
         if (!db.objectStoreNames.contains("photos")) {
@@ -37,6 +39,7 @@ function database(): Promise<IDBPDatabase<Schema>> {
         }
         if (!db.objectStoreNames.contains("offers")) db.createObjectStore("offers", { keyPath: "id" });
         if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv", { keyPath: "key" });
+        if (!db.objectStoreNames.contains("bookings")) db.createObjectStore("bookings", { keyPath: "id" });
       },
     });
   }
@@ -84,8 +87,46 @@ async function load(): Promise<Loaded> {
   }
   const settings = normalizeSettings((await db.get("kv", "settings"))?.value);
   const jobs = (await db.getAll("jobs")).map((job) => normalizeJob(job));
+  const bookings = await readBookings(db);
   const persisted = await persistStorage();
-  return { jobs, settings, persisted };
+  return { jobs, settings, persisted, bookings };
+}
+
+function cacheBookings(bookings: Booking[]) {
+  try { localStorage.setItem("lcp-bookings", JSON.stringify(bookings)); } catch { /* private mode */ }
+}
+
+async function readBookings(db: IDBPDatabase<Schema>): Promise<Booking[]> {
+  const stored = await db.getAll("bookings");
+  if (stored.length) {
+    cacheBookings(stored);
+    return stored;
+  }
+  try {
+    const cached = JSON.parse(localStorage.getItem("lcp-bookings") || "[]") as Booking[];
+    if (Array.isArray(cached) && cached.length) {
+      for (const booking of cached) await db.put("bookings", booking);
+      return cached;
+    }
+  } catch { /* ignore a broken cache */ }
+  return [];
+}
+
+export async function getBookings(): Promise<Booking[]> {
+  const db = await database();
+  return readBookings(db);
+}
+
+export async function saveBooking(booking: Booking): Promise<void> {
+  const db = await database();
+  await db.put("bookings", booking);
+  cacheBookings(await db.getAll("bookings"));
+}
+
+export async function deleteBooking(id: string): Promise<void> {
+  const db = await database();
+  await db.delete("bookings", id);
+  cacheBookings(await db.getAll("bookings"));
 }
 
 export async function getAllJobs(): Promise<JobRecord[]> {
@@ -97,13 +138,14 @@ export async function readNow(): Promise<Loaded> {
   const db = await database();
   const settings = normalizeSettings((await db.get("kv", "settings"))?.value);
   const jobs = (await db.getAll("jobs")).map((job) => normalizeJob(job));
+  const bookings = await readBookings(db);
   let persisted: boolean | null = null;
   try {
     persisted = (await navigator.storage?.persisted?.()) ?? null;
   } catch {
     persisted = null;
   }
-  return { jobs, settings, persisted };
+  return { jobs, settings, persisted, bookings };
 }
 
 export async function saveJob(job: JobRecord): Promise<void> {

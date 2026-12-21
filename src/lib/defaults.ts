@@ -3,6 +3,7 @@ import { todayISO } from "./format";
 import { inverterLabel } from "./offer";
 import { emptyMoney, withMoney } from "./simple";
 import { freshSingle } from "./split";
+import { defaultCalendar } from "./calendar";
 import { normalizeServiceStatus } from "./status";
 import type { BookItem, InstallJob, JobRecord, Offer, OfferSize, PriceBook, RepairOption, Row, ServiceJob, Settings, Size, WarrantyPackage } from "./types";
 
@@ -58,6 +59,7 @@ export function defaultSettings(): Settings {
     visitPriceV2: true,
     repairCatalog: defaultRepairCatalog(),
     priceBook: defaultPriceBook(),
+    calendar: defaultCalendar(),
   };
 }
 
@@ -432,6 +434,12 @@ export function normalizeSettings(raw: Partial<Settings> | null | undefined): Se
     liftHour: raw.liftHour || base.liftHour,
     hardWallHole: raw.hardWallHole || base.hardWallHole,
     floorSurcharge: raw.floorSurcharge || base.floorSurcharge,
+    calendar: {
+      workDays: raw.calendar?.workDays?.length === 7 ? raw.calendar.workDays : base.calendar!.workDays,
+      slots: raw.calendar?.slots?.length ? raw.calendar.slots : base.calendar!.slots,
+      googleUrl: raw.calendar?.googleUrl ?? "",
+      googleToken: raw.calendar?.googleToken ?? "",
+    },
   };
   if (raw.visitPriceV2 !== true && (raw.callOut == null || raw.callOut === "" || raw.callOut === "4000")) {
     merged.callOut = base.callOut;

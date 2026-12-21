@@ -1,11 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import logo from "./assets/logo.jpg";
 import { COMPANY } from "./lib/company";
-import { deleteJob, deleteOffer, getOffers, loadApp, readNow, saveJob, saveOffer } from "./lib/db";
+import { deleteJob, deleteOffer, getOffers, loadApp, readNow, saveJob, saveOffer, saveSettings } from "./lib/db";
+import type { Booking, JobRecord, Offer, Settings } from "./lib/types";
 import { createInstallJob, createServiceJob } from "./lib/defaults";
 import { emptyMoney } from "./lib/simple";
 import type { RecommendSize } from "./lib/btu";
-import type { JobRecord, Offer, Settings } from "./lib/types";
 import { Dialog } from "./ui";
 import { APP_VERSION } from "./lib/version";
 import { BtuScreen } from "./screens/BtuScreen";
@@ -16,9 +16,10 @@ import { jobCustomerView } from "./lib/customerOffer";
 import { ProfitScreen } from "./screens/ProfitScreen";
 
 const SettingsScreen = lazy(() => import("./screens/SettingsScreen").then((mod) => ({ default: mod.SettingsScreen })));
+const CalendarScreen = lazy(() => import("./screens/CalendarScreen").then((mod) => ({ default: mod.CalendarScreen })));
 const OfferHost = lazy(() => import("./screens/OffersScreen").then((mod) => ({ default: mod.OfferHost })));
 
-type MainTab = "btu" | "offers" | "jobs" | "profit";
+type MainTab = "btu" | "offers" | "jobs" | "profit" | "calendar";
 type Route =
   | { name: "main"; tab: MainTab }
   | { name: "settings" }
@@ -32,6 +33,7 @@ function parseHash(hash: string): Route {
   if (path === "/offers") return { name: "main", tab: "offers" };
   if (path === "/service" || path === "/install" || path === "/jobs") return { name: "main", tab: "jobs" };
   if (path === "/profit") return { name: "main", tab: "profit" };
+  if (path === "/calendar") return { name: "main", tab: "calendar" };
   if (path === "/settings") return { name: "settings" };
   const print = path.match(/^\/print\/([^/]+)(?:\/(internal))?$/);
   if (print) return { name: "print", id: decodeURIComponent(print[1]), mode: print[2] ? "internal" : "quote" };
@@ -54,6 +56,7 @@ export function App() {
   const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
   const [jobs, setJobs] = useState<JobRecord[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
@@ -69,8 +72,18 @@ export function App() {
     void loadApp().then(
       async (data) => {
         setJobs(data.jobs);
-        setSettings(data.settings);
+        let settings = data.settings;
+        try {
+          localStorage.removeItem("lcp-google-url");
+          if (localStorage.getItem("lcp-clear-script-url") !== "v12" && settings.calendar?.googleUrl) {
+            settings = { ...settings, calendar: { ...settings.calendar, googleUrl: "" } };
+            void saveSettings(settings);
+          }
+          localStorage.setItem("lcp-clear-script-url", "v12");
+        } catch { /* private mode */ }
+        setSettings(settings);
         setOffers(await getOffers());
+        setBookings(data.bookings);
         setReady(true);
       },
       () => setError("Could not open the job store on this phone."),
@@ -159,11 +172,12 @@ export function App() {
           </>
         )}
         </header>
-      {route.name === "print" ? null : <nav className="tabbar four top no-print">
+      {route.name === "print" ? null : <nav className="tabbar five top no-print">
         <button type="button" data-testid="tab-btu" className={route.name === "main" && route.tab === "btu" ? "on" : ""} onClick={() => go({ name: "main", tab: "btu" })}>BTU</button>
         <button type="button" data-testid="tab-offers" className={offerTab ? "on" : ""} onClick={() => go({ name: "main", tab: "offers" })}>Ofertë</button>
-        <button type="button" data-testid="tab-jobs" className={jobsTab ? "on" : ""} onClick={() => go({ name: "main", tab: "jobs" })}>Servis & montim</button>
-        <button type="button" data-testid="tab-profit" className={route.name === "main" && route.tab === "profit" ? "on" : ""} onClick={() => go({ name: "main", tab: "profit" })}>Fitim / humbje</button>
+        <button type="button" data-testid="tab-jobs" className={jobsTab ? "on" : ""} onClick={() => go({ name: "main", tab: "jobs" })}>Shërbime & Montime</button>
+        <button type="button" data-testid="tab-profit" className={route.name === "main" && route.tab === "profit" ? "on" : ""} onClick={() => go({ name: "main", tab: "profit" })}>Fitim & Humbje</button>
+        <button type="button" data-testid="tab-calendar" className={route.name === "main" && route.tab === "calendar" ? "on" : ""} onClick={() => go({ name: "main", tab: "calendar" })}>Kalendar</button>
       </nav>}
       {route.name === "print" ? null : <p className="build-tag no-print" data-testid="app-version">{APP_VERSION}</p>}
       <main className="main">
@@ -179,6 +193,9 @@ export function App() {
         ) : null}
         {ready && settings && route.name === "main" && route.tab === "profit" ? (
           <ProfitScreen jobs={jobs} onOpen={(id) => commit({ name: "job", id })} />
+        ) : null}
+        {ready && settings && route.name === "main" && route.tab === "calendar" ? (
+          <CalendarScreen settings={settings} jobs={jobs} bookings={bookings} onBookings={setBookings} onOpenJob={(id) => commit({ name: "job", id })} />
         ) : null}
         {ready && settings && route.name === "offer" ? (
           offers.some((offer) => offer.id === route.id) ? (
