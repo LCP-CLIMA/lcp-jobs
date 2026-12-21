@@ -103,6 +103,9 @@ export function makeHead(size: OfferPower, settings: Settings, meters = "3"): Of
     id: nid("head"),
     size,
     model: "",
+    serial: "",
+    laborOn: false,
+    laborPrice: "5000",
     unitBuy: unitBuyPrice(size, settings),
     unitPrice: unitSellPrice(size, settings),
     position: "high",
@@ -155,6 +158,9 @@ export function makeBlock(kind: "single" | "multi", settings: Settings, size: Of
     units: kind === "single" ? [makeHead(size, settings)] : [],
     outdoorSize: "27k",
     outdoorModel: "",
+    outdoorSerial: "",
+    outdoorLaborOn: false,
+    outdoorLaborPrice: "8000",
     outdoorBuy: outdoorBuyPrice("27k"),
     outdoorPrice: outdoorSellPrice("27k"),
     outdoorMount: "wall",
@@ -170,7 +176,7 @@ export function makeBlock(kind: "single" | "multi", settings: Settings, size: Of
 }
 
 export function emptyCascade(settings: Settings): OfferCascade {
-  return { blocks: [], km: "0", kmRate: fuelRate(settings), otherExpense: "0" };
+  return { blocks: [], km: "0", kmRate: fuelRate(settings), otherExpense: "0", kitQty: "1", kitPrice: installKit(settings) };
 }
 
 export function withSingleSize(block: OfferBlock, size: OfferPower, settings: Settings): OfferBlock {
@@ -219,17 +225,22 @@ export type UnitQuote = {
   key: string;
   title: string;
   model: string;
+  serial: string;
   buy: number;
   sell: number;
   materials: number;
+  labor: number;
 };
 
 export type CascadeQuote = {
   units: UnitQuote[];
   systems: string[];
   fuel: number;
-  buyTotal: number;
+  kit: number;
+  equipmentBuy: number;
+  materialsTotal: number;
   sellTotal: number;
+  expenses: number;
   vatGap: number;
   profit: number;
   customerVat: number;
@@ -254,9 +265,7 @@ export function headMaterialCost(head: OfferHead, settings: Settings, options: {
   if (head.breaker.on) total += num(head.breaker.qty) * 2500;
   if (head.pump.on) total += num(head.pump.qty) * 8500;
   if (options.pads && head.pads.on) total += num(head.pads.qty) * 1200;
-  total += num(head.materials);
   if (head.nitrogen) total += rate(settings.vacuum, "6000");
-  total += num(head.coverQty) * rate(settings.wall, "500");
   total += num(head.trunkM) * rate(settings.trunkPerM, "700");
   total += num(head.elbow45) * rate(settings.elbow, "300");
   total += num(head.elbow90) * rate(settings.elbow, "300");
@@ -294,9 +303,11 @@ export function quoteCascade(cascade: OfferCascade, settings: Settings): Cascade
           key: `${block.id}.units.${index}`,
           title: `Njësia ${index + 1} · ${powerLabel(unit.size)}`,
           model: unit.model || "",
+          serial: unit.serial || "",
           buy: num(unit.unitBuy || unitBuyPrice(unit.size, settings)),
           sell: num(unit.unitPrice),
           materials: headMaterialCost(unit, settings, { bracket: true, pads: true }),
+          labor: unit.laborOn ? num(unit.laborPrice || "0") : 0,
         });
       });
       return;
@@ -305,35 +316,44 @@ export function quoteCascade(cascade: OfferCascade, settings: Settings): Cascade
       key: `${block.id}.outdoor`,
       title: `Njësia e jashtme · ${powerLabel(block.outdoorSize)}`,
       model: block.outdoorModel || "",
+      serial: block.outdoorSerial || "",
       buy: num(block.outdoorBuy || outdoorBuyPrice(block.outdoorSize)),
       sell: num(block.outdoorPrice),
       materials: outdoorMaterialCost(block, settings),
+      labor: block.outdoorLaborOn ? num(block.outdoorLaborPrice || "0") : 0,
     });
     block.heads.forEach((head, index) => {
       units.push({
         key: `${block.id}.heads.${index}`,
         title: `Koka ${index + 1} · ${powerLabel(head.size)}`,
         model: head.model || "",
+        serial: head.serial || "",
         buy: num(head.unitBuy || unitBuyPrice(head.size, settings)),
         sell: num(head.unitPrice),
         materials: headMaterialCost(head, settings, { bracket: false, pads: false }),
+        labor: head.laborOn ? num(head.laborPrice || "0") : 0,
       });
     });
     void blockIndex;
   });
   const fuel = num(cascade.km) * num(cascade.kmRate);
+  const kit = num(cascade.kitQty || "1") * num(cascade.kitPrice || "0");
   const equipmentBuy = units.reduce((sum, unit) => sum + unit.buy, 0);
   const equipmentSell = units.reduce((sum, unit) => sum + unit.sell, 0);
-  const materials = units.reduce((sum, unit) => sum + unit.materials, 0);
-  const buyTotal = equipmentBuy + materials + fuel;
-  const sellTotal = equipmentSell + materials;
-  const gap = sellTotal - buyTotal;
+  const work = units.reduce((sum, unit) => sum + unit.labor, 0);
+  const materialsTotal = units.reduce((sum, unit) => sum + unit.materials, 0) + fuel + kit;
+  const sellTotal = equipmentSell + work;
+  const expenses = equipmentBuy + materialsTotal;
+  const gap = sellTotal - expenses;
   return {
     units,
     systems,
     fuel,
-    buyTotal,
+    kit,
+    equipmentBuy,
+    materialsTotal,
     sellTotal,
+    expenses,
     vatGap: gap * 21 / 121,
     profit: gap / 1.21,
     customerVat: sellTotal * 21 / 121,
@@ -381,8 +401,10 @@ export function customerOfferText(offer: Offer, settings: Settings): string {
   ];
   if (offer.showModel) {
     for (const unit of quote.units) {
-      if (!unit.model.trim()) continue;
-      lines.push(`${unit.title}: ${unit.model.trim()}`);
+      if (!unit.model.trim() && !unit.serial.trim()) continue;
+      lines.push(unit.title);
+      if (unit.model.trim()) lines.push(`Modeli: ${unit.model.trim()}`);
+      if (unit.serial.trim()) lines.push(`Nr. serial: ${unit.serial.trim()}`);
     }
   }
   lines.push(FREE_INSTALL, GAS_WARRANTY, FREE_MEMBERSHIP, `Totali i ofertës: ${all(quote.sellTotal)}`);

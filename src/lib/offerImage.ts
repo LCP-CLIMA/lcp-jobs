@@ -1,0 +1,169 @@
+import logoUrl from "../assets/logo.jpg";
+import {
+  FREE_INSTALL,
+  FREE_MEMBERSHIP,
+  GAS_WARRANTY,
+  type CascadeQuote,
+} from "./offerCascade";
+import type { Offer } from "./types";
+
+export type OfferCard = {
+  date: string;
+  name: string;
+  address: string;
+  phone: string;
+  systems: string[];
+  units: { title: string; model: string; serial: string }[];
+  showModel: boolean;
+  showVat: boolean;
+  total: number;
+  vat: number;
+  net: number;
+};
+
+const WIDTH = 1080;
+const SCALE = 2;
+
+function money(value: number): string {
+  return `${Math.round(value).toLocaleString("en-US")} ALL`;
+}
+
+export function offerCard(offer: Offer, quote: CascadeQuote, date: string): OfferCard {
+  return {
+    date,
+    name: offer.customerName || "—",
+    address: offer.address || "—",
+    phone: offer.phone || "—",
+    systems: quote.systems,
+    units: quote.units.map((unit) => ({ title: unit.title, model: unit.model, serial: unit.serial })),
+    showModel: offer.showModel === true,
+    showVat: offer.showVat === true,
+    total: quote.sellTotal,
+    vat: quote.customerVat,
+    net: quote.customerNet,
+  };
+}
+
+function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
+  const words = text.split(" ");
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (ctx.measureText(next).width > max && line) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [""];
+}
+
+function loadLogo(): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Logo nuk u ngarkua."));
+    image.src = logoUrl;
+  });
+}
+
+export async function offerPngBlob(card: OfferCard): Promise<Blob> {
+  const logo = await loadLogo();
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Kanavaca nuk u hap.");
+  const pad = 64;
+  const inner = WIDTH - pad * 2;
+  ctx.font = "32px sans-serif";
+  const benefitLines = [FREE_INSTALL, GAS_WARRANTY, FREE_MEMBERSHIP].flatMap((line) => wrap(ctx, line, inner));
+  const modelLines = card.showModel
+    ? card.units.flatMap((unit) => {
+      const rows = [unit.title];
+      if (unit.model.trim()) rows.push(`Modeli: ${unit.model.trim()}`);
+      if (unit.serial.trim()) rows.push(`Nr. serial: ${unit.serial.trim()}`);
+      return rows.length > 1 ? rows : [];
+    })
+    : [];
+  const height = 920 + card.systems.length * 48 + modelLines.length * 40 + benefitLines.length * 42 + (card.showVat ? 120 : 40);
+  canvas.width = WIDTH * SCALE;
+  canvas.height = height * SCALE;
+  ctx.scale(SCALE, SCALE);
+  ctx.fillStyle = "#f6f4e8";
+  ctx.fillRect(0, 0, WIDTH, height);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(40, 40, WIDTH - 80, height - 80);
+
+  const drawLogo = Math.min(180, logo.width);
+  ctx.drawImage(logo, pad, 64, drawLogo, drawLogo * (logo.height / logo.width));
+  let y = 64 + drawLogo * (logo.height / logo.width) + 36;
+  ctx.fillStyle = "#0a1f33";
+  ctx.font = "700 54px sans-serif";
+  ctx.fillText("OFERTË", pad, y);
+  y += 40;
+  ctx.font = "28px sans-serif";
+  ctx.fillStyle = "#4a5f75";
+  ctx.fillText(card.date, pad, y);
+  y += 56;
+  ctx.fillStyle = "#0a1f33";
+  ctx.font = "32px sans-serif";
+  for (const row of [`Emri: ${card.name}`, `Adresa: ${card.address}`, `Telefoni: ${card.phone}`]) {
+    ctx.fillText(row, pad, y);
+    y += 44;
+  }
+  y += 12;
+  ctx.font = "700 34px sans-serif";
+  for (const system of card.systems) {
+    for (const line of wrap(ctx, system, inner)) {
+      ctx.fillText(line, pad, y);
+      y += 46;
+    }
+  }
+  ctx.font = "32px sans-serif";
+  for (const line of modelLines) {
+    ctx.fillText(line, pad, y);
+    y += 40;
+  }
+  y += 8;
+  for (const line of benefitLines) {
+    ctx.fillText(line, pad, y);
+    y += 42;
+  }
+  y += 20;
+  ctx.fillStyle = "#0a1f33";
+  ctx.fillRect(pad, y, inner, card.showVat ? 168 : 88);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 32px sans-serif";
+  ctx.fillText("Totali i ofertës", pad + 24, y + 54);
+  ctx.textAlign = "right";
+  ctx.fillText(money(card.total), WIDTH - pad - 24, y + 54);
+  ctx.textAlign = "left";
+  if (card.showVat) {
+    ctx.font = "26px sans-serif";
+    ctx.fillText(`Pa TVSH: ${money(card.net)}`, pad + 24, y + 102);
+    ctx.fillText(`Përfshirë TVSH 21%: ${money(card.vat)}`, pad + 24, y + 140);
+  }
+  y += card.showVat ? 210 : 130;
+  ctx.fillStyle = "#4a5f75";
+  ctx.font = "26px sans-serif";
+  ctx.fillText("L.C.P CLIMA · +355 69 852 7648 · lcpclima@gmail.com", pad, y);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("Imazhi nuk u krijua.");
+  return blob;
+}
+
+export async function shareOfferImage(card: OfferCard): Promise<"shared" | "saved"> {
+  const blob = await offerPngBlob(card);
+  const file = new File([blob], "oferta-lcp-clima.png", { type: "image/png" });
+  if (navigator.canShare?.({ files: [file] })) {
+    await navigator.share({ files: [file], title: "Ofertë L.C.P CLIMA" });
+    return "shared";
+  }
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "oferta-lcp-clima.png";
+  link.click();
+  URL.revokeObjectURL(url);
+  return "saved";
+}

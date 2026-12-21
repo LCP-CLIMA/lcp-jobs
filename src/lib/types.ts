@@ -328,8 +328,13 @@ export type OfferExtra = {
 export type OfferHead = {
   id: string;
   size: OfferPower;
-  /** Model or serial shown on the customer offer. */
+  /** Model shown on the customer offer when the toggle is on. */
   model?: string;
+  /** Serial shown on the customer offer when the toggle is on. */
+  serial?: string;
+  /** Workmanship added to the selling total when checked. */
+  laborOn?: boolean;
+  laborPrice?: string;
   /** VAT-inclusive equipment buy price. */
   unitBuy?: string;
   unitPrice: string;
@@ -383,6 +388,9 @@ export type OfferBlock = {
   units: OfferHead[];
   outdoorSize: OfferOutdoorPower;
   outdoorModel?: string;
+  outdoorSerial?: string;
+  outdoorLaborOn?: boolean;
+  outdoorLaborPrice?: string;
   /** VAT-inclusive outdoor equipment buy price. */
   outdoorBuy?: string;
   outdoorPrice: string;
@@ -402,6 +410,9 @@ export type OfferCascade = {
   km: string;
   kmRate: string;
   otherExpense: string;
+  /** Offer-level installation-material batches. */
+  kitQty?: string;
+  kitPrice?: string;
 };
 
 export type JobRecord = InstallJob | ServiceJob;

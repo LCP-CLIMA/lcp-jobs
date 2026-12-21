@@ -398,6 +398,7 @@ a { color: var(--blue-2); }
 .pill.bad { color: var(--neg); }
 .report-text { white-space: pre-wrap; font: inherit; margin: 0; }
 
+.customer-print { display: none; }
 .offer-cascade { padding-bottom: 72px; }
 .offer-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .offer-pills .chip { min-width: 44px; min-height: 48px; white-space: normal; }
@@ -423,6 +424,8 @@ a { color: var(--blue-2); }
   .app { max-width: none; }
   .no-print { display: none !important; }
   .print-sheet { padding: 0; }
+  .offer-screen .screen-form { display: none !important; }
+  .offer-screen .customer-print { display: block !important; }
   .money.pos { color: #157a32 !important; }
   .money.neg { color: #c42727 !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
