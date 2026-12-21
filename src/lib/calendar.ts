@@ -220,10 +220,79 @@ export function bookingIcs(booking: Booking): string {
   ].join("\r\n");
 }
 
-export function whatsappLink(phone: string): string {
+/** Digits for wa.me. Albanian mobiles become 355…, including 06…, +355…, and 00355…. */
+export function waDigits(phone: string): string {
   let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
   if (digits.startsWith("0")) digits = `355${digits.slice(1)}`;
-  return digits ? `https://wa.me/${digits}` : "https://wa.me/";
+  else if (digits.length === 9 && digits.startsWith("6")) digits = `355${digits}`;
+  return digits;
+}
+
+export function whatsappLink(phone: string, text?: string): string {
+  const digits = waDigits(phone);
+  const base = digits ? `https://wa.me/${digits}` : "https://wa.me/";
+  return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+}
+
+function addressClause(address: string): string {
+  const place = address.trim();
+  return place ? `, në adresën: ${place}` : "";
+}
+
+export function confirmWhatsAppText(booking: Pick<Booking, "customerName" | "service" | "date" | "start" | "address">): string {
+  const name = booking.customerName.trim() || "klient";
+  return `Përshëndetje ${name}, konfirmojmë terminin tuaj me L.C.P CLIMA për ${SERVICE_LABEL[booking.service]} më ${formatDate(booking.date)} në orën ${booking.start}${addressClause(booking.address)}. Për çdo ndryshim na shkruani ose na telefononi në +355 69 852 7648. Faleminderit!`;
+}
+
+export function reminderWhatsAppText(booking: Pick<Booking, "customerName" | "service" | "date" | "start" | "address">): string {
+  const name = booking.customerName.trim() || "klient";
+  return `Përshëndetje ${name}, ju kujtojmë terminin tuaj me L.C.P CLIMA për ${SERVICE_LABEL[booking.service]} më ${formatDate(booking.date)} në orën ${booking.start}${addressClause(booking.address)}. Ju lutemi na konfirmoni nëse orari mbetet në fuqi. Faleminderit!`;
+}
+
+export type WaKind = "confirm" | "reminder";
+export type WaSent = { confirm?: string; reminder?: string };
+
+const WA_KEY = "lcp-wa-booking";
+
+function readWaMap(): Record<string, WaSent> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WA_KEY) || "{}") as Record<string, WaSent>;
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+export function waSentOf(id: string): WaSent {
+  return readWaMap()[id] || {};
+}
+
+export function markWaSent(id: string, kind: WaKind, at = new Date().toISOString()): WaSent {
+  const all = readWaMap();
+  const next = { ...(all[id] || {}), [kind]: at };
+  all[id] = next;
+  try { localStorage.setItem(WA_KEY, JSON.stringify(all)); } catch { /* private mode */ }
+  return next;
+}
+
+export function clearWaSent(id: string) {
+  const all = readWaMap();
+  if (!(id in all)) return;
+  delete all[id];
+  try { localStorage.setItem(WA_KEY, JSON.stringify(all)); } catch { /* private mode */ }
+}
+
+export function waStamp(iso: string): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: TZ,
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(iso));
+  return `${part(parts, "day")}/${part(parts, "month")} ${part(parts, "hour")}:${part(parts, "minute")}`;
 }
 
 export type GoogleEvent = {
