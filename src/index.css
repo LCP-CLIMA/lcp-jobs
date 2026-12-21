@@ -409,6 +409,9 @@ a { color: var(--blue-2); }
 .offer-price-line span { min-width: 0; }
 .offer-price-line input { width: 84px; min-height: 44px; }
 .offer-total-bar { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 10px 12px; border-radius: 14px; background: var(--navy); color: white; font-weight: 700; }
+.price-fold-bar { width: 100%; min-height: 52px; border: 0; background: transparent; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; font-weight: 700; padding: 0; }
+.price-box { border: 1.5px solid var(--line); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.price-box strong { font-size: 16px; }
 .print-sheet { background: white; color: var(--navy); padding: 8px 4px 24px; }
 .print-sheet h1 { font-family: Fraunces, Georgia, serif; margin: 0; font-size: 1.8rem; }
 .sign { margin-top: 28px; }

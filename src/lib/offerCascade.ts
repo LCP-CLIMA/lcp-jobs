@@ -15,8 +15,9 @@ export const SINGLE_SIZES: OfferPower[] = ["9k", "12k", "18k", "24k"];
 export const OUTDOOR_SIZES: OfferOutdoorPower[] = ["18k", "21k", "24k", "27k", "30k", "36k", "42k", "48k"];
 export const SUCTION_PIPES: Pipe[] = ["3/8", "1/2", "5/8", "3/4"];
 export const LIQUID_PIPES: Pipe[] = ["1/4", "3/8"];
+export const VAT = 0.21;
 
-const OUTDOOR_PRICE: Record<OfferOutdoorPower, string> = {
+const OUTDOOR_SELL: Record<OfferOutdoorPower, string> = {
   "18k": "55000",
   "21k": "62000",
   "24k": "70000",
@@ -27,8 +28,24 @@ const OUTDOOR_PRICE: Record<OfferOutdoorPower, string> = {
   "48k": "130000",
 };
 
+const OUTDOOR_BUY: Record<OfferOutdoorPower, string> = {
+  "18k": "40000",
+  "21k": "45000",
+  "24k": "50000",
+  "27k": "56000",
+  "30k": "62000",
+  "36k": "72000",
+  "42k": "85000",
+  "48k": "98000",
+};
+
+export function powerLabel(size: string): string {
+  const label = size.replace(/k/g, "K");
+  return label === "24K" ? "24K+" : label;
+}
+
 export function sizeLabel(size: string): string {
-  return size.replace("k", "K").replace("K+", "K+");
+  return powerLabel(size);
 }
 
 export function pipesForPower(size: string): { liquid: Pipe; suction: Pipe } {
@@ -43,14 +60,33 @@ export function unitSellPrice(size: string, settings: Settings): string {
   return settings.package["24k"] || "23500";
 }
 
+export function unitBuyPrice(size: string, settings: Settings): string {
+  if (size === "18k") return settings.labor["18k"] || "12000";
+  if (size === "24k") return settings.labor["24k"] || "13000";
+  return settings.labor["12k"] || "10000";
+}
+
+export function outdoorSellPrice(size: OfferOutdoorPower): string {
+  return OUTDOOR_SELL[size];
+}
+
+export function outdoorBuyPrice(size: OfferOutdoorPower): string {
+  return OUTDOOR_BUY[size];
+}
+
 export function fuelRate(settings: Settings): string {
   const rate = num(settings.fuel) * num(settings.cons) / 100 + num(settings.wear);
   return String(Math.max(1, Math.round(rate)));
 }
 
-function gasPrice(settings: Settings): string {
+export function gasRate(settings: Settings): number {
   const kg = num(settings.bottleKg) || 10;
-  return String(Math.max(1, Math.round(num(settings.bottlePrice || "12500") / kg)));
+  return Math.max(1, Math.round(num(settings.bottlePrice || "12500") / kg));
+}
+
+export function installKit(settings: Settings): string {
+  const kit = Math.round(num(settings.foam || "320") + num(settings.silicone || "240"));
+  return String(kit > 0 ? kit : 560);
 }
 
 function nid(prefix: string): string {
@@ -66,7 +102,10 @@ export function makeHead(size: OfferPower, settings: Settings, meters = "3"): Of
   return {
     id: nid("head"),
     size,
+    model: "",
+    unitBuy: unitBuyPrice(size, settings),
     unitPrice: unitSellPrice(size, settings),
+    position: "high",
     liquid: pipes.liquid,
     liquidM: meters,
     liquidPrice: settings.pipe[pipes.liquid] || "255",
@@ -81,16 +120,17 @@ export function makeHead(size: OfferPower, settings: Settings, meters = "3"): Of
     mountPrice: settings.mountWall || "1500",
     drainM: meters,
     drainPrice: settings.drain || "60",
-    gas: extra(gasPrice(settings), "0.5"),
+    gas: extra(String(gasRate(settings)), "0.5"),
     insulation: extra("150", meters),
     breaker: extra("2500"),
     pump: extra("8500"),
     pads: extra("1200"),
-    materials: "0",
+    materials: installKit(settings),
     nitrogen: false,
     nitrogenPrice: settings.vacuum || "6000",
     coverQty: "1",
     coverPrice: settings.wall || "500",
+    sideQty: "0",
     side: "",
     sidePrice: "1500",
     trunkM: "0",
@@ -107,21 +147,23 @@ export function makeHead(size: OfferPower, settings: Settings, meters = "3"): Of
 }
 
 export function makeBlock(kind: "single" | "multi", settings: Settings, size: OfferPower = "12k"): OfferBlock {
-  const head = makeHead(size, settings);
   return {
     id: nid("block"),
     kind,
     size,
     qty: 1,
-    units: kind === "single" ? [head] : [],
+    units: kind === "single" ? [makeHead(size, settings)] : [],
     outdoorSize: "27k",
-    outdoorPrice: OUTDOOR_PRICE["27k"],
+    outdoorModel: "",
+    outdoorBuy: outdoorBuyPrice("27k"),
+    outdoorPrice: outdoorSellPrice("27k"),
     outdoorMount: "wall",
     outdoorMountPrice: settings.mountWall || "1500",
     outdoorPads: false,
     outdoorPadsPrice: "1200",
     outdoorBreaker: false,
     outdoorBreakerPrice: "2500",
+    outdoorDrainM: "3",
     headCount: 2,
     heads: kind === "multi" ? [makeHead("9k", settings), makeHead("12k", settings)] : [],
   };
@@ -152,19 +194,11 @@ export function withHeadCount(block: OfferBlock, headCount: 2 | 3 | 4 | 5, setti
 export function applyHeadSize(head: OfferHead, size: OfferPower, settings: Settings): OfferHead {
   const pipes = pipesForPower(size);
   const previous = pipesForPower(head.size);
-  const keepLiquid = head.liquid !== previous.liquid;
-  const keepSuction = head.suction !== previous.suction;
-  const liquid = keepLiquid ? head.liquid : pipes.liquid;
-  const suction = keepSuction ? head.suction : pipes.suction;
-  return {
-    ...head,
-    size,
-    unitPrice: head.unitPrice === unitSellPrice(head.size, settings) ? unitSellPrice(size, settings) : head.unitPrice,
-    liquid,
-    suction,
-    liquidPrice: head.liquidPrice === (settings.pipe[head.liquid] || "") ? (settings.pipe[liquid] || head.liquidPrice) : head.liquidPrice,
-    suctionPrice: head.suctionPrice === (settings.pipe[head.suction] || "") ? (settings.pipe[suction] || head.suctionPrice) : head.suctionPrice,
-  };
+  const liquid = head.liquid !== previous.liquid ? head.liquid : pipes.liquid;
+  const suction = head.suction !== previous.suction ? head.suction : pipes.suction;
+  const sell = head.unitPrice === unitSellPrice(head.size, settings) ? unitSellPrice(size, settings) : head.unitPrice;
+  const buy = (head.unitBuy || "") === unitBuyPrice(head.size, settings) ? unitBuyPrice(size, settings) : (head.unitBuy || unitBuyPrice(size, settings));
+  return { ...head, size, unitPrice: sell, unitBuy: buy, liquid, suction };
 }
 
 export function withMount(head: OfferHead, mount: OfferMount, settings: Settings): OfferHead {
@@ -178,120 +212,188 @@ export function mountPrice(mount: OfferMount, settings: Settings): string {
 }
 
 export function outdoorPrice(size: OfferOutdoorPower): string {
-  return OUTDOOR_PRICE[size];
+  return outdoorSellPrice(size);
 }
 
-export type OfferPriceLine = {
+export type UnitQuote = {
   key: string;
-  label: string;
-  qty: number;
-  unit: string;
-  price: string;
-  total: number;
+  title: string;
+  model: string;
+  buy: number;
+  sell: number;
+  materials: number;
 };
 
-function line(key: string, label: string, qty: number, unit: string, price: string): OfferPriceLine | null {
-  if (!(qty > 0)) return null;
-  const unitPrice = num(price);
-  return { key, label, qty, unit, price: price.trim() === "" ? "0" : price, total: qty * unitPrice };
+export type CascadeQuote = {
+  units: UnitQuote[];
+  systems: string[];
+  fuel: number;
+  buyTotal: number;
+  sellTotal: number;
+  vatGap: number;
+  profit: number;
+  customerVat: number;
+  customerNet: number;
+};
+
+function rate(value: string | undefined, fallback: string): number {
+  const amount = num(value || "");
+  return amount > 0 ? amount : num(fallback);
 }
 
-function headLines(prefix: string, title: string, head: OfferHead): OfferPriceLine[] {
-  const rows: Array<OfferPriceLine | null> = [
-    line(`${prefix}.unitPrice`, `${title} · ${sizeLabel(head.size)}`, 1, "copë", head.unitPrice),
-    line(`${prefix}.liquidPrice`, `${title} · Lëngu ${head.liquid}"`, num(head.liquidM), "m", head.liquidPrice),
-    line(`${prefix}.suctionPrice`, `${title} · Thithja ${head.suction}"`, num(head.suctionM), "m", head.suctionPrice),
-    line(`${prefix}.cable3Price`, `${title} · Kabllo 3×2.5 mm²`, num(head.cable3M), "m", head.cable3Price),
-    line(`${prefix}.cable5Price`, `${title} · Kabllo 5×1.5 mm²`, num(head.cable5M), "m", head.cable5Price),
-    line(`${prefix}.mountPrice`, `${title} · Mbajtëse ${head.mount === "wall" ? "Mur" : "Bazament"}`, 1, "copë", head.mountPrice),
-    line(`${prefix}.drainPrice`, `${title} · Tub shkarkimi`, num(head.drainM), "m", head.drainPrice),
-    head.gas.on ? line(`${prefix}.gas.price`, `${title} · Gaz ftohës`, num(head.gas.qty), "kg", head.gas.price) : null,
-    head.insulation.on ? line(`${prefix}.insulation.price`, `${title} · Izolim`, num(head.insulation.qty), "m", head.insulation.price) : null,
-    head.breaker.on ? line(`${prefix}.breaker.price`, `${title} · Automat / Siguresë`, num(head.breaker.qty), "copë", head.breaker.price) : null,
-    head.pump.on ? line(`${prefix}.pump.price`, `${title} · Pompë kondensati`, num(head.pump.qty), "copë", head.pump.price) : null,
-    head.pads.on ? line(`${prefix}.pads.price`, `${title} · Gomina antivibrim`, num(head.pads.qty), "set", head.pads.price) : null,
-    num(head.materials) > 0 ? line(`${prefix}.materials`, `${title} · Materiale të tjera`, 1, "ALL", head.materials) : null,
-    head.nitrogen ? line(`${prefix}.nitrogenPrice`, `${title} · Test presioni me azot`, 1, "copë", head.nitrogenPrice) : null,
-    line(`${prefix}.coverPrice`, `${title} · Rozetë / kapak kalimi muri`, num(head.coverQty), "copë", head.coverPrice),
-    head.side ? line(`${prefix}.sidePrice`, `${title} · Dalje anësore ${head.side === "left" ? "Majtas" : "Djathtas"}`, 1, "copë", head.sidePrice) : null,
-    line(`${prefix}.trunkPrice`, `${title} · Kanalinë`, num(head.trunkM), "m", head.trunkPrice),
-    line(`${prefix}.elbow45Price`, `${title} · Bërryla 45°`, num(head.elbow45), "copë", head.elbow45Price),
-    line(`${prefix}.elbow90Price`, `${title} · Bërryla 90°`, num(head.elbow90), "copë", head.elbow90Price),
-    line(`${prefix}.flangePrice`, `${title} · Flanxha`, num(head.flange), "copë", head.flangePrice),
-    line(`${prefix}.couplingPrice`, `${title} · Bashkues`, num(head.coupling), "copë", head.couplingPrice),
-  ];
-  return rows.filter((row): row is OfferPriceLine => row !== null);
+export function headMaterialCost(head: OfferHead, settings: Settings, options: { bracket: boolean; pads: boolean }): number {
+  let total = 0;
+  total += num(head.liquidM) * rate(settings.pipe[head.liquid], "255");
+  total += num(head.suctionM) * rate(settings.pipe[head.suction], "355");
+  total += num(head.cable3M) * rate(settings.cable3, "130");
+  total += num(head.cable5M) * rate(settings.cable5, "130");
+  if (options.bracket) total += num(mountPrice(head.mount, settings));
+  total += num(head.drainM) * rate(settings.drain, "60");
+  if (head.gas.on) total += num(head.gas.qty) * gasRate(settings);
+  if (head.insulation.on) total += num(head.insulation.qty) * 150;
+  if (head.breaker.on) total += num(head.breaker.qty) * 2500;
+  if (head.pump.on) total += num(head.pump.qty) * 8500;
+  if (options.pads && head.pads.on) total += num(head.pads.qty) * 1200;
+  total += num(head.materials);
+  if (head.nitrogen) total += rate(settings.vacuum, "6000");
+  total += num(head.coverQty) * rate(settings.wall, "500");
+  total += num(head.trunkM) * rate(settings.trunkPerM, "700");
+  total += num(head.elbow45) * rate(settings.elbow, "300");
+  total += num(head.elbow90) * rate(settings.elbow, "300");
+  total += num(head.flange) * rate(settings.wall, "500");
+  total += num(head.coupling) * rate(settings.coupling, "150");
+  total += num(head.sideQty || "0") * rate(settings.corner, "250");
+  return total;
 }
 
-export function cascadeLines(cascade: OfferCascade): OfferPriceLine[] {
-  const rows: OfferPriceLine[] = [];
+export function outdoorMaterialCost(block: OfferBlock, settings: Settings): number {
+  let total = num(mountPrice(block.outdoorMount, settings));
+  if (block.outdoorPads) total += num(block.outdoorPadsPrice || "1200");
+  if (block.outdoorBreaker) total += num(block.outdoorBreakerPrice || "2500");
+  total += num(block.outdoorDrainM || "0") * rate(settings.drain, "60");
+  return total;
+}
+
+export function systemTitle(block: OfferBlock): string {
+  if (block.kind === "single") {
+    const powers = block.units.map((unit) => powerLabel(unit.size)).join(" + ");
+    return `Kondicioner Single Split · ${powers}`;
+  }
+  const heads = block.heads.map((head) => powerLabel(head.size)).join(" + ");
+  return `Kondicioner Multi-Split · ${powerLabel(block.outdoorSize)} · ${heads}`;
+}
+
+export function quoteCascade(cascade: OfferCascade, settings: Settings): CascadeQuote {
+  const units: UnitQuote[] = [];
+  const systems: string[] = [];
   cascade.blocks.forEach((block, blockIndex) => {
-    const blockName = `Pajisja ${blockIndex + 1}`;
+    systems.push(systemTitle(block));
     if (block.kind === "single") {
       block.units.forEach((unit, index) => {
-        rows.push(...headLines(`${block.id}.units.${index}`, `${blockName} · Njësia ${index + 1}`, unit));
+        units.push({
+          key: `${block.id}.units.${index}`,
+          title: `Njësia ${index + 1} · ${powerLabel(unit.size)}`,
+          model: unit.model || "",
+          buy: num(unit.unitBuy || unitBuyPrice(unit.size, settings)),
+          sell: num(unit.unitPrice),
+          materials: headMaterialCost(unit, settings, { bracket: true, pads: true }),
+        });
       });
       return;
     }
-    const outdoor = line(`${block.id}.outdoorPrice`, `${blockName} · Njësia e jashtme ${sizeLabel(block.outdoorSize)}`, 1, "copë", block.outdoorPrice);
-    if (outdoor) rows.push(outdoor);
-    const mount = line(`${block.id}.outdoorMountPrice`, `${blockName} · Mbajtëse ${block.outdoorMount === "wall" ? "Mur" : "Bazament"}`, 1, "copë", block.outdoorMountPrice);
-    if (mount) rows.push(mount);
-    if (block.outdoorPads) {
-      const pads = line(`${block.id}.outdoorPadsPrice`, `${blockName} · Gomina antivibrim`, 1, "set", block.outdoorPadsPrice);
-      if (pads) rows.push(pads);
-    }
-    if (block.outdoorBreaker) {
-      const breaker = line(`${block.id}.outdoorBreakerPrice`, `${blockName} · Automat / Siguresë`, 1, "copë", block.outdoorBreakerPrice);
-      if (breaker) rows.push(breaker);
-    }
-    block.heads.forEach((head, index) => {
-      rows.push(...headLines(`${block.id}.heads.${index}`, `${blockName} · Koka ${index + 1}`, head));
+    units.push({
+      key: `${block.id}.outdoor`,
+      title: `Njësia e jashtme · ${powerLabel(block.outdoorSize)}`,
+      model: block.outdoorModel || "",
+      buy: num(block.outdoorBuy || outdoorBuyPrice(block.outdoorSize)),
+      sell: num(block.outdoorPrice),
+      materials: outdoorMaterialCost(block, settings),
     });
+    block.heads.forEach((head, index) => {
+      units.push({
+        key: `${block.id}.heads.${index}`,
+        title: `Koka ${index + 1} · ${powerLabel(head.size)}`,
+        model: head.model || "",
+        buy: num(head.unitBuy || unitBuyPrice(head.size, settings)),
+        sell: num(head.unitPrice),
+        materials: headMaterialCost(head, settings, { bracket: false, pads: false }),
+      });
+    });
+    void blockIndex;
   });
-  const fuel = line("kmRate", "Karburant", num(cascade.km), "km", cascade.kmRate);
-  if (fuel) rows.push(fuel);
-  if (num(cascade.otherExpense) > 0) {
-    const other = line("otherExpense", "Shpenzim tjetër", 1, "ALL", cascade.otherExpense);
-    if (other) rows.push(other);
-  }
-  return rows;
+  const fuel = num(cascade.km) * num(cascade.kmRate);
+  const equipmentBuy = units.reduce((sum, unit) => sum + unit.buy, 0);
+  const equipmentSell = units.reduce((sum, unit) => sum + unit.sell, 0);
+  const materials = units.reduce((sum, unit) => sum + unit.materials, 0);
+  const buyTotal = equipmentBuy + materials + fuel;
+  const sellTotal = equipmentSell + materials;
+  const gap = sellTotal - buyTotal;
+  return {
+    units,
+    systems,
+    fuel,
+    buyTotal,
+    sellTotal,
+    vatGap: gap * 21 / 121,
+    profit: gap / 1.21,
+    customerVat: sellTotal * 21 / 121,
+    customerNet: sellTotal / 1.21,
+  };
 }
 
-export function cascadeTotal(cascade: OfferCascade): number {
-  return cascadeLines(cascade).reduce((sum, row) => sum + row.total, 0);
-}
-
-function setPath(target: Record<string, unknown>, path: string, value: string) {
-  const parts = path.split(".");
-  let cursor: Record<string, unknown> = target;
-  for (let index = 0; index < parts.length - 1; index += 1) {
-    const part = parts[index];
-    const next = cursor[part];
-    if (next == null || typeof next !== "object") return;
-    cursor = next as Record<string, unknown>;
-  }
-  cursor[parts[parts.length - 1]] = value;
-}
-
-export function setCascadePrice(offer: Offer, key: string, price: string): Offer {
+export function setQuoteMoney(offer: Offer, key: string, field: "buy" | "sell", price: string): Offer {
   if (!offer.cascade) return offer;
   const cascade = structuredClone(offer.cascade);
-  if (key === "kmRate" || key === "otherExpense") {
-    cascade[key] = price;
-    return { ...offer, cascade };
+  for (const block of cascade.blocks) {
+    if (key === `${block.id}.outdoor`) {
+      if (field === "buy") block.outdoorBuy = price;
+      else block.outdoorPrice = price;
+      return { ...offer, cascade };
+    }
+    const lists: Array<["units" | "heads", OfferHead[]]> = [["units", block.units], ["heads", block.heads]];
+    for (const [name, list] of lists) {
+      const index = list.findIndex((_, itemIndex) => key === `${block.id}.${name}.${itemIndex}`);
+      if (index >= 0) {
+        const head = list[index];
+        list[index] = field === "buy" ? { ...head, unitBuy: price } : { ...head, unitPrice: price };
+        return { ...offer, cascade };
+      }
+    }
   }
-  const block = cascade.blocks.find((item) => key.startsWith(`${item.id}.`));
-  if (!block) return offer;
-  setPath(block as unknown as Record<string, unknown>, key.slice(block.id.length + 1), price);
-  return { ...offer, cascade };
+  return offer;
+}
+
+export const FREE_INSTALL = "Montimi i përfshirë falas";
+export const GAS_WARRANTY = "Garanci 10-vjeçare për çdo rrjedhje gazi në të ardhmen";
+export const FREE_MEMBERSHIP = "1 vit abonim vjetor falas i përfshirë me blerjen: 2 vizita në vit (një para verës dhe një para dimrit); njëra nga vizitat mund të përfshijë pastrim të plotë të sistemit nëse është e nevojshme.";
+
+export function customerOfferText(offer: Offer, settings: Settings): string {
+  const cascade = offer.cascade;
+  if (!cascade) return "";
+  const quote = quoteCascade(cascade, settings);
+  const all = (value: number) => `${Math.round(value).toLocaleString("en-US")} ALL`;
+  const lines = [
+    "L.C.P CLIMA",
+    `Emri: ${offer.customerName || "—"}`,
+    `Adresa: ${offer.address || "—"}`,
+    `Telefoni: ${offer.phone || "—"}`,
+    ...quote.systems,
+  ];
+  if (offer.showModel) {
+    for (const unit of quote.units) {
+      if (!unit.model.trim()) continue;
+      lines.push(`${unit.title}: ${unit.model.trim()}`);
+    }
+  }
+  lines.push(FREE_INSTALL, GAS_WARRANTY, FREE_MEMBERSHIP, `Totali i ofertës: ${all(quote.sellTotal)}`);
+  if (offer.showVat) {
+    lines.push(`Pa TVSH: ${all(quote.customerNet)}`, `Përfshirë TVSH 21%: ${all(quote.customerVat)}`);
+  }
+  return lines.join("\n");
 }
 
 export function offerDescription(offer: Offer): string {
   const cascade = offer.cascade;
   if (!cascade || cascade.blocks.length === 0) return "Ofertë";
-  return cascade.blocks.map((block, index) => {
-    if (block.kind === "single") return `Pajisja ${index + 1}: Single Split ${sizeLabel(block.size)} × ${block.qty}`;
-    return `Pajisja ${index + 1}: Multi-Split ${sizeLabel(block.outdoorSize)} · ${block.headCount} koka`;
-  }).join("; ");
+  return cascade.blocks.map(systemTitle).join("; ");
 }

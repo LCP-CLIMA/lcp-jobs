@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { defaultSettings } from "./defaults";
-import { cascadeLines, cascadeTotal, makeBlock, pipesForPower, setCascadePrice } from "./offerCascade";
-import { createOffer } from "./defaults";
+import { createOffer, defaultSettings } from "./defaults";
+import {
+  FREE_INSTALL,
+  FREE_MEMBERSHIP,
+  GAS_WARRANTY,
+  customerOfferText,
+  headMaterialCost,
+  makeBlock,
+  outdoorMaterialCost,
+  pipesForPower,
+  quoteCascade,
+} from "./offerCascade";
 
 describe("offer cascade", () => {
   it("defaults pipe pairs from unit power", () => {
@@ -11,26 +20,53 @@ describe("offer cascade", () => {
     expect(pipesForPower("24k")).toEqual({ liquid: "3/8", suction: "5/8" });
   });
 
-  it("prices a single split and lets the unit price be edited", () => {
-    const settings = defaultSettings();
-    const block = makeBlock("single", settings, "12k");
-    const cascade = { blocks: [block], km: "10", kmRate: "22", otherExpense: "0" };
-    const lines = cascadeLines(cascade);
-    expect(lines.some((line) => line.label.includes("12K"))).toBe(true);
-    expect(lines.some((line) => line.label.includes("Thithja 3/8"))).toBe(true);
-    expect(lines.some((line) => line.label.includes("Lëngu 1/4"))).toBe(true);
-    expect(lines.find((line) => line.label === "Karburant")?.total).toBe(220);
-    const before = cascadeTotal(cascade);
-    const offer = setCascadePrice({ ...createOffer("12k"), cascade }, `${block.id}.units.0.unitPrice`, "30000");
-    expect(cascadeTotal(offer.cascade!)).toBe(before - 20500 + 30000);
-  });
-
-  it("prices a multi-split with two heads and the outdoor unit", () => {
+  it("keeps indoor multi heads free of brackets and pads, and charges the outdoor drain", () => {
     const settings = defaultSettings();
     const block = makeBlock("multi", settings);
-    const lines = cascadeLines({ blocks: [block], km: "0", kmRate: "22", otherExpense: "500" });
-    expect(lines.some((line) => line.label.includes("Njësia e jashtme 27K"))).toBe(true);
-    expect(lines.filter((line) => line.label.includes("Koka")).length).toBeGreaterThan(2);
-    expect(lines.some((line) => line.label === "Shpenzim tjetër")).toBe(true);
+    const withPads = { ...block.heads[0], pads: { ...block.heads[0].pads, on: true, qty: "4" } };
+    const indoor = headMaterialCost(withPads, settings, { bracket: false, pads: false });
+    const single = headMaterialCost(withPads, settings, { bracket: true, pads: true });
+    expect(single).toBeGreaterThan(indoor);
+    const drained = outdoorMaterialCost({ ...block, outdoorDrainM: "4", outdoorPads: false, outdoorBreaker: false }, settings);
+    expect(drained).toBe(Number(settings.mountWall) + 4 * Number(settings.drain));
+  });
+
+  it("uses 21 percent VAT on the sell minus buy gap", () => {
+    const settings = defaultSettings();
+    const block = makeBlock("single", settings, "12k");
+    block.units[0].unitBuy = "10000";
+    block.units[0].unitPrice = "20000";
+    block.units[0].liquidM = "0";
+    block.units[0].suctionM = "0";
+    block.units[0].cable3M = "0";
+    block.units[0].cable5M = "0";
+    block.units[0].drainM = "0";
+    block.units[0].materials = "0";
+    block.units[0].coverQty = "0";
+    const quote = quoteCascade({ blocks: [block], km: "0", kmRate: "22", otherExpense: "0" }, settings);
+    const gap = quote.sellTotal - quote.buyTotal;
+    expect(quote.vatGap).toBeCloseTo(gap * 21 / 121, 6);
+    expect(quote.profit).toBeCloseTo(gap / 1.21, 6);
+  });
+
+  it("shares only the customer lines, with the free benefits and optional VAT", () => {
+    const settings = defaultSettings();
+    const block = makeBlock("single", settings, "18k");
+    block.units[0].model = "RAS-18";
+    const offer = { ...createOffer("18k"), customerName: "Ana", address: "Shkodër", phone: "0690000000", showModel: true, showVat: true, cascade: { blocks: [block], km: "0", kmRate: "22", otherExpense: "0" } };
+    const text = customerOfferText(offer, settings);
+    expect(text).toContain("Emri: Ana");
+    expect(text).toContain("Kondicioner Single Split · 18K");
+    expect(text).toContain("RAS-18");
+    expect(text).toContain(FREE_INSTALL);
+    expect(text).toContain(GAS_WARRANTY);
+    expect(text).toContain(FREE_MEMBERSHIP);
+    expect(text).toContain("2 vizita në vit");
+    expect(text).toContain("Përfshirë TVSH 21%");
+    expect(text).not.toContain("Çmimi i blerjes");
+    expect(text).not.toContain("Thithja");
+    const hidden = customerOfferText({ ...offer, showModel: false, showVat: false }, settings);
+    expect(hidden).not.toContain("RAS-18");
+    expect(hidden).not.toContain("TVSH");
   });
 });

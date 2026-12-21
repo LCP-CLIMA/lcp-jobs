@@ -306,6 +306,8 @@ export type Offer = {
    * Membership lines use the key "membership". The VAT breakdown uses "vat".
    */
   customerVisible?: Record<string, boolean>;
+  /** Customer offer includes model and serial lines when this is true. */
+  showModel?: boolean;
   /** Size suggested by the BTU tab. The Oferta screen highlights it. */
   btuSize?: "" | "9k" | "12k" | "18k" | "24k";
   /** New cascading offer. Missing on offers saved before this screen. */
@@ -326,7 +328,13 @@ export type OfferExtra = {
 export type OfferHead = {
   id: string;
   size: OfferPower;
+  /** Model or serial shown on the customer offer. */
+  model?: string;
+  /** VAT-inclusive equipment buy price. */
+  unitBuy?: string;
   unitPrice: string;
+  /** Indoor multi-split position. It does not add a bracket cost. */
+  position?: "high" | "low";
   liquid: Pipe;
   liquidM: string;
   liquidPrice: string;
@@ -351,6 +359,8 @@ export type OfferHead = {
   nitrogenPrice: string;
   coverQty: string;
   coverPrice: string;
+  /** Dalje anësore count inside the canalina list. */
+  sideQty?: string;
   side: OfferSide;
   sidePrice: string;
   trunkM: string;
@@ -372,6 +382,9 @@ export type OfferBlock = {
   qty: 1 | 2 | 3;
   units: OfferHead[];
   outdoorSize: OfferOutdoorPower;
+  outdoorModel?: string;
+  /** VAT-inclusive outdoor equipment buy price. */
+  outdoorBuy?: string;
   outdoorPrice: string;
   outdoorMount: OfferMount;
   outdoorMountPrice: string;
@@ -379,6 +392,7 @@ export type OfferBlock = {
   outdoorPadsPrice: string;
   outdoorBreaker: boolean;
   outdoorBreakerPrice: string;
+  outdoorDrainM?: string;
   headCount: 2 | 3 | 4 | 5;
   heads: OfferHead[];
 };
