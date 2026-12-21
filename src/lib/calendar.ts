@@ -2,6 +2,22 @@ import { formatDate } from "./format";
 import type { Booking, CalendarSettings, JobRecord, Settings } from "./types";
 
 export const TZ = "Europe/Tirane";
+/** Public Apps Script web app. The sync code is never stored in the repo. */
+export const DEFAULT_GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx01oRxG_HmzlsWzLnkcort1Rt4q21Zib2HjySr_mgxxvJh6BoP9XLh77etJ5-Ki2DTaQ/exec";
+
+export function rememberGoogleUrl(url: string) {
+  try { localStorage.setItem("lcp-google-url", url.trim()); } catch { /* private mode */ }
+}
+
+/** A saved URL wins. An empty saved URL falls back to the default script. */
+export function resolvedGoogleUrl(saved?: string): string {
+  try {
+    const stored = localStorage.getItem("lcp-google-url");
+    if (stored && stored.trim()) return stored.trim();
+  } catch { /* private mode */ }
+  if (saved && saved.trim()) return saved.trim();
+  return DEFAULT_GOOGLE_SCRIPT_URL;
+}
 export const WEEKDAYS = ["E Diel", "E Hënë", "E Martë", "E Mërkurë", "E Enjte", "E Premte", "E Shtunë"];
 export const MONTHS = ["janar", "shkurt", "mars", "prill", "maj", "qershor", "korrik", "gusht", "shtator", "tetor", "nëntor", "dhjetor"];
 
@@ -36,11 +52,11 @@ export function defaultCalendar(): CalendarSettings {
 export function calendarOf(settings: Settings): CalendarSettings {
   const base = defaultCalendar();
   const raw = settings.calendar;
-  if (!raw) return base;
+  if (!raw) return { ...base, googleUrl: resolvedGoogleUrl("") };
   return {
     workDays: raw.workDays?.length === 7 ? raw.workDays : base.workDays,
     slots: raw.slots?.length ? raw.slots : base.slots,
-    googleUrl: raw.googleUrl ?? "",
+    googleUrl: resolvedGoogleUrl(raw.googleUrl),
     googleToken: raw.googleToken ?? "",
   };
 }
