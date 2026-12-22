@@ -11,6 +11,7 @@ export type OfferCard = {
   name: string;
   address: string;
   phone: string;
+  email?: string;
   systems: string[];
   customerLines: string[];
   includedLines: string[];
@@ -36,9 +37,10 @@ export function offerCard(offer: Offer, quote: CascadeQuote, date: string, setti
     name: offer.customerName || "—",
     address: offer.address || "—",
     phone: offer.phone || "—",
+    email: (offer.email || "").trim(),
     systems: quote.systems,
     customerLines: customerOfferLines(offer),
-    includedLines: includedOfferLines(settings),
+    includedLines: includedOfferLines(settings, offer.warrantyOptionId || "opt1"),
     units: quote.units.map((unit) => ({ title: unit.title, model: unit.model, serial: unit.serial })),
     showModel: offer.showModel === true,
     showVat: offer.showVat === true,
@@ -89,7 +91,7 @@ export async function offerPngBlob(card: OfferCard): Promise<Blob> {
   const benefitItems = card.includedLines.map((line) => wrap(ctx, line, inner - 36));
   const systemItems = card.customerLines.map((line) => wrap(ctx, line, inner - 36));
   const lineCount = (items: string[][]) => items.reduce((sum, lines) => sum + lines.length, 0);
-  const height = 980 + lineCount(systemItems) * 46 + systemItems.length * 8 + lineCount(benefitItems) * 42 + benefitItems.length * 8 + (card.showVat ? 120 : 40);
+  const height = 980 + (card.email ? 44 : 0) + lineCount(systemItems) * 46 + systemItems.length * 8 + lineCount(benefitItems) * 42 + benefitItems.length * 8 + (card.showVat ? 120 : 40);
   canvas.width = WIDTH * SCALE;
   canvas.height = height * SCALE;
   ctx.scale(SCALE, SCALE);
@@ -112,7 +114,9 @@ export async function offerPngBlob(card: OfferCard): Promise<Blob> {
   y += 56;
   ctx.fillStyle = "#0a1f33";
   ctx.font = "32px sans-serif";
-  for (const row of [`Emri: ${card.name}`, `Adresa: ${card.address}`, `Telefoni: ${card.phone}`]) {
+  const contact = [`Emri: ${card.name}`, `Adresa: ${card.address}`, `Telefoni: ${card.phone}`];
+  if (card.email) contact.push(`Email: ${card.email}`);
+  for (const row of contact) {
     ctx.fillText(row, pad, y);
     y += 44;
   }

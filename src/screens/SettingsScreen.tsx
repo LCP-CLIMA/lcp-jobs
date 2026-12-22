@@ -3,8 +3,9 @@ import { buildBackup, readBackup, shareOrDownload } from "../lib/backup";
 import { askPersist, getAllPhotos, getOffers, replaceAll, saveSettings, storageEstimate } from "../lib/db";
 import { APP_VERSION } from "../lib/version";
 import { defaultSettings } from "../lib/defaults";
+import { defaultWarrantyOptions, warrantyOptionsOf } from "../lib/offerCascade";
 import { WEEKDAYS, calendarOf } from "../lib/calendar";
-import type { BookItem, JobRecord, Settings } from "../lib/types";
+import type { BookItem, JobRecord, Settings, WarrantyOption } from "../lib/types";
 import { Field, Section, Toggle } from "../ui";
 
 function Num({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
@@ -47,6 +48,20 @@ export function SettingsScreen({
       queued.current = null;
       void saveSettings(next);
     }, 400);
+  }
+
+  function saveNow(partial: Partial<Settings>) {
+    const next = { ...settings, ...partial };
+    window.clearTimeout(timer.current);
+    queued.current = null;
+    onChange(next);
+    void saveSettings(next);
+  }
+
+  function editWarrantyOption(id: string, patch: Partial<WarrantyOption>) {
+    const warrantyOptions = warrantyOptionsOf(settings).map((option) => option.id === id ? { ...option, ...patch } : option);
+    const offerWarrantyText = id === "opt1" && patch.text != null ? patch.text : settings.offerWarrantyText;
+    saveNow({ warrantyOptions, offerWarrantyText });
   }
 
   return (
@@ -217,11 +232,28 @@ export function SettingsScreen({
             <textarea data-testid="offer-install-text" value={settings.offerInstallText ?? ""} onChange={(event) => update({ offerInstallText: event.target.value })} />
           </Field>
           <Field label="Garancia 10-vjeçare">
-            <textarea data-testid="offer-warranty-text" value={settings.offerWarrantyText ?? ""} onChange={(event) => update({ offerWarrantyText: event.target.value })} />
+            <textarea data-testid="offer-warranty-text" value={settings.offerWarrantyText ?? ""} onChange={(event) => {
+              const offerWarrantyText = event.target.value;
+              const warrantyOptions = warrantyOptionsOf(settings).map((option) => option.id === "opt1" ? { ...option, text: offerWarrantyText } : option);
+              update({ offerWarrantyText, warrantyOptions });
+            }} />
           </Field>
           <Field label="Kushti i garancisë">
             <textarea data-testid="offer-condition-text" value={settings.offerWarrantyCondition ?? ""} onChange={(event) => update({ offerWarrantyCondition: event.target.value })} />
           </Field>
+          <div className="stack" data-testid="warranty-options-settings">
+            <h3>Opsionet e garancisë</h3>
+            {warrantyOptionsOf(settings).map((option, index) => (
+              <div key={option.id} className="stack">
+                <Field label={`Opsioni ${index + 1} · titulli`}>
+                  <input data-testid={`warranty-option-label-${option.id}`} value={option.label} onChange={(event) => editWarrantyOption(option.id, { label: event.target.value })} />
+                </Field>
+                <Field label={`Opsioni ${index + 1} · teksti`}>
+                  <textarea data-testid={`warranty-option-text-${option.id}`} value={option.text} onChange={(event) => editWarrantyOption(option.id, { text: event.target.value })} />
+                </Field>
+              </div>
+            ))}
+          </div>
           <Field label="Abonimi vjetor falas">
             <textarea data-testid="offer-membership-text" value={settings.offerMembershipText ?? ""} onChange={(event) => update({ offerMembershipText: event.target.value })} />
           </Field>
@@ -241,6 +273,7 @@ export function SettingsScreen({
                   offerWarrantyCondition: fresh.offerWarrantyCondition,
                   offerMembershipText: fresh.offerMembershipText,
                   offerExtraText: "",
+                  warrantyOptions: defaultWarrantyOptions(),
                 };
                 window.clearTimeout(timer.current);
                 queued.current = null;

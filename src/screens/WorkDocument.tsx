@@ -1,6 +1,6 @@
 import logo from "../assets/logo.jpg";
 import { COMPANY } from "../lib/company";
-import { customerOfferLines, offerCopy } from "../lib/offerCascade";
+import { customerOfferLines, isTenYearWarranty, offerCopy } from "../lib/offerCascade";
 import { formatDate } from "../lib/format";
 import type { InstallJob, Offer, Settings } from "../lib/types";
 
@@ -25,7 +25,8 @@ export function workDocumentLines(job: InstallJob, settings: Settings): string[]
     showModel: job.cascadeShowModel === true,
     cascade: job.cascadeSnapshot,
   };
-  const lines = ["Fletë pune dhe garancie", job.customerName, job.phone, job.address].filter((line) => line.trim());
+  const email = (job.email || "").trim();
+  const lines = ["Fletë pune dhe garancie", job.customerName, job.phone, email ? `Email: ${email}` : "", job.address].filter((line) => line.trim());
   for (const line of customerOfferLines(offer)) {
     const serial = job.headSerials?.[line] || (line.includes("jashtme") ? job.serial : "");
     lines.push(serial ? `${line} · Nr. serial: ${serial}` : line);
@@ -33,7 +34,8 @@ export function workDocumentLines(job: InstallJob, settings: Settings): string[]
   const copy = offerCopy(settings);
   if (copy.install) lines.push(copy.install);
   const warranty = (job.jobWarranty || "").trim();
-  const condition = (job.jobWarrantyCondition || "").trim() || (warranty ? copy.condition : "");
+  const storedCondition = (job.jobWarrantyCondition || "").trim();
+  const condition = storedCondition || (warranty && isTenYearWarranty(warranty) ? ((settings.offerWarrantyCondition || "").trim() || copy.condition) : "");
   if (warranty) {
     lines.push(warranty);
     if (condition) lines.push(condition);
@@ -47,7 +49,7 @@ export function workDocumentLines(job: InstallJob, settings: Settings): string[]
     lines.push(`TVSH 21%: ${all(job.cascadeVat || 0)}`);
   }
   lines.push(`Totali i paguar: ${all(job.cascadeSell || 0)}`);
-  if ((job.invoiceNo || "").trim()) lines.push(`Fatura tatimore nr. ${job.invoiceNo!.trim()}`);
+  if ((job.invoiceNo || "").trim()) lines.push(`Fatura e Fiskalizuar NIVF: ${job.invoiceNo!.trim()}`);
   lines.push("Ky dokument nuk zëvendëson faturën tatimore të fiskalizuar.");
   return lines;
 }
@@ -62,9 +64,10 @@ export function WorkDocument({ job, settings }: { job: InstallJob; settings: Set
       {job.customerName ? <p><b>Emri:</b> {job.customerName}</p> : null}
       {job.address ? <p><b>Adresa:</b> {job.address}</p> : null}
       {job.phone ? <p><b>Telefoni:</b> {job.phone}</p> : null}
+      {job.email?.trim() ? <p><b>Email:</b> {job.email.trim()}</p> : null}
       {job.installDate ? <p>{formatDate(job.installDate)}</p> : null}
       <ul className="offer-bullets">
-        {lines.filter((line) => line !== "Fletë pune dhe garancie" && line !== job.customerName && line !== job.phone && line !== job.address && line !== formatDate(job.installDate || "") && !line.startsWith("Totali") && !line.startsWith("Çmimi") && !line.startsWith("TVSH") && !line.startsWith("Fatura") && !line.startsWith("Ky dokument")).map((line) => (
+        {lines.filter((line) => line !== "Fletë pune dhe garancie" && line !== job.customerName && line !== job.phone && line !== job.address && !line.startsWith("Email:") && line !== formatDate(job.installDate || "") && !line.startsWith("Totali") && !line.startsWith("Çmimi") && !line.startsWith("TVSH") && !line.startsWith("Fatura") && !line.startsWith("Ky dokument")).map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
@@ -75,10 +78,18 @@ export function WorkDocument({ job, settings }: { job: InstallJob; settings: Set
         </>
       ) : null}
       <div className="kv total-line"><span>Totali i paguar</span><b>{all(job.cascadeSell || 0)}</b></div>
-      {job.invoiceNo?.trim() ? <p>Fatura tatimore nr. {job.invoiceNo.trim()}</p> : null}
+      {job.invoiceNo?.trim() ? <p>Fatura e Fiskalizuar NIVF: {job.invoiceNo.trim()}</p> : null}
       <div className="sign"><div className="sign-line" /><p>Klienti</p></div>
       <div className="sign"><div className="sign-line" /><p>LCP Clima</p></div>
       <p className="hint">Ky dokument nuk zëvendëson faturën tatimore të fiskalizuar.</p>
     </article>
   );
+}
+
+export function workMailto(job: InstallJob, settings: Settings): string {
+  const to = job.email?.trim() || "";
+  const name = (job.customerName || "").trim();
+  const subject = name ? `Fletë pune dhe garancie - L.C.P CLIMA - ${name}` : "Fletë pune dhe garancie - L.C.P CLIMA";
+  const body = workDocumentLines(job, settings).join("\n");
+  return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }

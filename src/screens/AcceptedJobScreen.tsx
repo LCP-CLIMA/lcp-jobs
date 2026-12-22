@@ -3,7 +3,7 @@ import { customerOfferLines, includedOfferLines, offerCopy } from "../lib/offerC
 import { isFinished } from "../lib/status";
 import type { InstallJob, Offer, Settings } from "../lib/types";
 import { Field } from "../ui";
-import { WorkDocument } from "./WorkDocument";
+import { WorkDocument, workMailto } from "./WorkDocument";
 
 function all(value: number): string {
   return `${Math.round(value).toLocaleString("en-US")} ALL`;
@@ -60,6 +60,9 @@ export function AcceptedJobScreen({
         <p className="hint">{draft.phone} · {draft.address}</p>
         <p>Totali: {all(draft.cascadeSell || 0)}</p>
         <p>Fitimi: {all(draft.cascadeProfit || 0)}</p>
+        <Field label="Email i klientit">
+          <input type="email" data-testid="job-email" value={draft.email || ""} onChange={(event) => save({ ...draft, email: event.target.value })} />
+        </Field>
         <Field label="Data e montimit">
           <input data-testid="install-date" type="date" value={draft.installDate || draft.date} onChange={(event) => save({ ...draft, installDate: event.target.value })} />
         </Field>
@@ -71,7 +74,7 @@ export function AcceptedJobScreen({
             <input value={draft.headSerials?.[line] || ""} onChange={(event) => save({ ...draft, headSerials: { ...draft.headSerials, [line]: event.target.value } })} />
           </Field>
         ))}
-        <Field label="Numri i faturës (fature.al)">
+        <Field label="Fatura e Fiskalizuar NIVF">
           <input data-testid="invoice-no" value={draft.invoiceNo || ""} onChange={(event) => save({ ...draft, invoiceNo: event.target.value })} />
         </Field>
         <Field label="Shënime për klientin">
@@ -91,6 +94,10 @@ export function AcceptedJobScreen({
           <div className="actions">
             <button type="button" className="btn" data-testid="print-work" onClick={onPrint}>Print</button>
             <button type="button" className="btn" data-testid="share-work" onClick={() => void shareWork(draft, settings).then(setShareNote)}>Share</button>
+            <button type="button" className="btn" data-testid="email-work" onClick={() => {
+              if (!(draft.email || "").trim()) setShareNote("Shto emailin e klientit më sipër");
+              window.location.href = workMailto(draft, settings);
+            }}>Dërgo me email</button>
           </div>
         ) : null}
         {!finished ? <button type="button" className="btn" data-testid="undo-accept" onClick={() => setAskUndo(true)}>Kthe në ofertë</button> : null}

@@ -24,6 +24,7 @@ import {
   outdoorSellPrice,
   powerLabel,
   quoteCascade,
+  warrantyOptionsOf,
   withHeadCount,
   withMount,
   withQty,
@@ -182,11 +183,21 @@ function CascadeEditor({
         <Field label="Telefoni">
           <input type="tel" value={offer.phone} onChange={(event) => onChange({ ...offer, phone: event.target.value })} />
         </Field>
+        <Field label="Email">
+          <input type="email" data-testid="offer-email" value={offer.email || ""} onChange={(event) => onChange({ ...offer, email: event.target.value })} />
+        </Field>
         <Field label="Adresa">
           <textarea value={offer.address} onChange={(event) => onChange({ ...offer, address: event.target.value })} />
         </Field>
         <Field label="Data">
           <DateField testId="offer-date" value={offer.date} onChange={(date) => onChange({ ...offer, date })} />
+        </Field>
+        <Field label="Opsioni i garancisë">
+          <select data-testid="offer-warranty-option" value={offer.warrantyOptionId || "opt1"} onChange={(event) => onChange({ ...offer, warrantyOptionId: event.target.value })}>
+            {warrantyOptionsOf(settings).map((option) => (
+              <option key={option.id} value={option.id}>{option.label}</option>
+            ))}
+          </select>
         </Field>
       </section>
 
@@ -355,6 +366,7 @@ function CustomerSheet({ card }: { card: ReturnType<typeof offerCard> }) {
       <p><b>Emri:</b> {card.name}</p>
       <p><b>Adresa:</b> {card.address}</p>
       <p><b>Telefoni:</b> {card.phone}</p>
+      {card.email ? <p><b>Email:</b> {card.email}</p> : null}
       <ul className="offer-bullets">
         {card.customerLines.map((line, index) => <li key={`${index}-${line}`}><b>{line}</b></li>)}
         {card.includedLines.map((line, index) => <li key={`in-${index}-${line}`}>{line}</li>)}

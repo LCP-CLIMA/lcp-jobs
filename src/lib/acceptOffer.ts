@@ -12,13 +12,14 @@ export function acceptCascadeOffer(offer: Offer, settings: Settings, jobs: JobRe
   if (existing) return { offer: { ...offer, acceptedJobId: existing.id }, job: existing, created: false };
   if (!offer.cascade) throw new Error("Oferta nuk ka pajisje.");
   const quote = quoteCascade(offer.cascade, settings);
-  const copy = offerCopy(settings);
+  const copy = offerCopy(settings, offer.warrantyOptionId || "opt1");
   const base = createInstallJob(settings);
   const brand = offer.cascade.blocks.map((block) => block.brand || "").filter(Boolean).join(", ");
   const job: InstallJob = {
     ...base,
     customerName: offer.customerName,
     phone: offer.phone,
+    email: (offer.email || "").trim(),
     address: offer.address,
     date: offer.date,
     status: "scheduled",

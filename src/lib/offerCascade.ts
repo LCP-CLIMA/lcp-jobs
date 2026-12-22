@@ -9,6 +9,7 @@ import type {
   OfferPower,
   Pipe,
   Settings,
+  WarrantyOption,
 } from "./types";
 
 export const SINGLE_SIZES: OfferPower[] = ["9k", "12k", "18k", "24k"];
@@ -669,6 +670,8 @@ export function installLine(laborTotal: number): string {
 }
 export const GAS_WARRANTY = "Garanci 10-vjeçare për rrjedhjet e gazit në lidhjet e punuara nga LCP Clima";
 export const WARRANTY_CONDITION = "Garancia 10-vjeçare vlen vetëm nëse mirëmbajtja vjetore kryhet rregullisht nga LCP Clima.";
+export const WARRANTY_5 = "Garanci 5-vjeçare për lidhjet dhe montimin e kryer nga LCP Clima";
+export const WARRANTY_2 = "Garanci 2-vjeçare standarde për montimin e kryer nga LCP Clima";
 export const FREE_MEMBERSHIP = "1 vit abonim vjetor falas i përfshirë me blerjen: 2 vizita në vit (një para verës dhe një para dimrit); njëra nga vizitat mund të përfshijë pastrim të plotë të sistemit nëse është e nevojshme.";
 
 export type OfferCopy = {
@@ -679,20 +682,58 @@ export type OfferCopy = {
   extra: string[];
 };
 
-export function offerCopy(settings: Settings): OfferCopy {
-  const warranty = (settings.offerWarrantyText ?? GAS_WARRANTY).trim();
+export function defaultWarrantyOptions(offerWarrantyText?: string): WarrantyOption[] {
+  return [
+    { id: "opt1", label: "Opsioni 1 — Garanci 10-vjeçare (rrjedhje gazi)", text: (offerWarrantyText ?? GAS_WARRANTY).trim() || GAS_WARRANTY },
+    { id: "opt2", label: "Opsioni 2 — Garanci 5-vjeçare", text: WARRANTY_5 },
+    { id: "opt3", label: "Opsioni 3 — Garanci 2-vjeçare standarde", text: WARRANTY_2 },
+  ];
+}
+
+export function warrantyOptionsOf(settings: Settings): WarrantyOption[] {
+  const fallback = defaultWarrantyOptions(settings.warrantyOptions?.length ? undefined : settings.offerWarrantyText);
+  const saved = settings.warrantyOptions;
+  if (!saved?.length) return fallback;
+  return fallback.map((item) => {
+    const found = saved.find((option) => option.id === item.id);
+    if (!found) return item;
+    return {
+      id: item.id,
+      label: (found.label || "").trim() || item.label,
+      text: found.text ?? item.text,
+    };
+  });
+}
+
+export function selectedWarranty(settings: Settings, optionId?: string): WarrantyOption {
+  const options = warrantyOptionsOf(settings);
+  return options.find((option) => option.id === (optionId || "opt1")) || options[0];
+}
+
+/** True when the warranty is a 10-year promise, so the yearly maintenance condition must follow it. */
+export function isTenYearWarranty(text: string, optionId?: string): boolean {
+  const value = text || "";
+  if (/10\s*[-–]?\s*vje[çc]|10\s*vjet|10[\s-]*year/i.test(value)) return true;
+  return optionId === "opt1" && /10/.test(value);
+}
+
+export function offerCopy(settings: Settings, optionId?: string): OfferCopy {
+  const warranty = optionId
+    ? selectedWarranty(settings, optionId).text.trim()
+    : (settings.offerWarrantyText ?? GAS_WARRANTY).trim();
   const condition = (settings.offerWarrantyCondition ?? "").trim() || WARRANTY_CONDITION;
+  const showCondition = optionId ? Boolean(warranty) && isTenYearWarranty(warranty, optionId) : Boolean(warranty);
   return {
     install: (settings.offerInstallText ?? FREE_INSTALL).trim(),
     warranty,
-    condition: warranty ? condition : "",
+    condition: showCondition ? condition : "",
     membership: (settings.offerMembershipText ?? FREE_MEMBERSHIP).trim(),
     extra: (settings.offerExtraText ?? "").split("\n").map((line) => line.trim()).filter(Boolean),
   };
 }
 
-export function includedOfferLines(settings: Settings): string[] {
-  const copy = offerCopy(settings);
+export function includedOfferLines(settings: Settings, optionId?: string): string[] {
+  const copy = offerCopy(settings, optionId);
   const lines: string[] = [];
   if (copy.install) lines.push(copy.install);
   if (copy.warranty) {
@@ -709,14 +750,16 @@ export function customerOfferText(offer: Offer, settings: Settings): string {
   if (!cascade) return "";
   const quote = quoteCascade(cascade, settings);
   const all = (value: number) => `${Math.round(value).toLocaleString("en-US")} ALL`;
+  const email = (offer.email || "").trim();
   const lines = [
     "L.C.P CLIMA",
     `Emri: ${offer.customerName || "—"}`,
     `Adresa: ${offer.address || "—"}`,
     `Telefoni: ${offer.phone || "—"}`,
-    ...customerOfferLines(offer).map((line) => `• ${line}`),
   ];
-  for (const line of includedOfferLines(settings)) lines.push(`• ${line}`);
+  if (email) lines.push(`Email: ${email}`);
+  lines.push(...customerOfferLines(offer).map((line) => `• ${line}`));
+  for (const line of includedOfferLines(settings, offer.warrantyOptionId || "opt1")) lines.push(`• ${line}`);
   if (offer.showVat) {
     lines.push(`Çmimi pa TVSH: ${all(quote.customerNet)}`, `TVSH 21%: ${all(quote.customerVat)}`);
   }

@@ -176,6 +176,8 @@ export type InstallJob = JobBase &
     btu: string;
     refrigerant: string;
   installDate: string;
+  /** Optional customer email copied from the accepted offer. */
+  email?: string;
   /** Cascade offer this installation was accepted from. */
   sourceOfferId?: string;
   cascadeSnapshot?: OfferCascade;
@@ -288,10 +290,14 @@ export type OfferLine = {
   price: string;
 };
 
+export type WarrantyOption = { id: string; label: string; text: string };
+
 export type Offer = {
   id: string;
   customerName: string;
   phone: string;
+  /** Optional customer email. Missing on offers saved before v24.2. */
+  email?: string;
   address: string;
   date: string;
   size: OfferSize;
@@ -331,6 +337,8 @@ export type Offer = {
   cascade?: OfferCascade;
   /** Set when Pranoje creates the installation. */
   acceptedJobId?: string;
+  /** Selected warranty option. Missing means Option 1. */
+  warrantyOptionId?: string;
 };
 
 export type OfferPower = "9k" | "12k" | "18k" | "24k";
@@ -551,6 +559,8 @@ export type Settings = {
   offerWarrantyCondition?: string;
   offerMembershipText?: string;
   offerExtraText?: string;
+  /** Editable warranty choices shown on the offer. Missing uses the built-in three options. */
+  warrantyOptions?: WarrantyOption[];
 };
 
 export type PhotoRecord = {

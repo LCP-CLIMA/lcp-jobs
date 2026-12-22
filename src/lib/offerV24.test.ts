@@ -73,7 +73,7 @@ describe("v24 offer text and acceptance", () => {
     const accepted = acceptCascadeOffer(offer, settings, []);
     const lines = workDocumentLines({ ...accepted.job, workFinished: true, invoiceNo: "A-1", unitWarranty: "3 vjet" }, settings).join("\n");
     expect(lines).toContain("Fletë pune dhe garancie");
-    expect(lines).toContain("Fatura tatimore nr. A-1");
+    expect(lines).toContain("Fatura e Fiskalizuar NIVF: A-1");
     expect(lines).toContain("3 vjet");
     expect(lines).toContain(WARRANTY_CONDITION);
     expect(lines).not.toContain("FATURË");
