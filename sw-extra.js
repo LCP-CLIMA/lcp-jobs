@@ -1,4 +1,4 @@
-var PAGE_CACHE = "lcp-jobs-v24.1-pages";
+var PAGE_CACHE = "lcp-jobs-v24.2-pages";
 var INDEX = "/lcp-jobs/index.html";
 var NAV_TIMEOUT_MS = 2500;
 
@@ -67,7 +67,7 @@ self.addEventListener("activate", function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.filter(function (key) {
-        return key.indexOf("lcp-jobs-v24.1") === -1 && key.indexOf("lcp-ocr") === -1;
+        return key.indexOf("lcp-jobs-v24.2") === -1 && key.indexOf("lcp-ocr") === -1;
       }).map(function (key) { return caches.delete(key); }));
     }),
   );
