@@ -433,7 +433,7 @@ function BlockCard({
             onChange={(next) => onChange({ ...block, outdoorBuy: next.buy, outdoorPrice: next.sell }, next.sell !== block.outdoorPrice ? "sell" : undefined)}
           />
           <LaborRow checked={block.outdoorLaborOn === true} price={block.outdoorLaborPrice || ""} testId="outdoor-labor" onCheck={(outdoorLaborOn) => onChange({ ...block, outdoorLaborOn })} onPrice={(outdoorLaborPrice) => onChange({ ...block, outdoorLaborPrice })} />
-          <MountToggle mount={block.outdoorMount} onChange={(mount) => onChange({ ...block, outdoorMount: mount, outdoorMountPrice: block.outdoorMountPrice === mountPrice(block.outdoorMount, settings) ? mountPrice(mount, settings) : block.outdoorMountPrice })} />
+          <MountToggle mount={block.outdoorMount || ""} onChange={(mount) => onChange({ ...block, outdoorMount: mount, outdoorMountPrice: mountPrice(mount, settings) })} />
           <Toggle label="Gomina antivibrim" checked={block.outdoorPads} onChange={(outdoorPads) => onChange({ ...block, outdoorPads })} />
           <Toggle label="Automat / Siguresë" checked={block.outdoorBreaker} onChange={(outdoorBreaker) => onChange({ ...block, outdoorBreaker })} />
           <Field label="Tub shkarkimi, m">
@@ -591,8 +591,8 @@ function MeterRow({ label, value, unit = "m", onChange }: { label: string; value
 function MountToggle({ mount, onChange }: { mount: OfferMount; onChange: (mount: OfferMount) => void }) {
   return (
     <div className="offer-pills">
-      <button type="button" className={`chip${mount === "wall" ? " on" : ""}`} onClick={() => onChange("wall")}>Mur</button>
-      <button type="button" className={`chip${mount === "ground" ? " on" : ""}`} onClick={() => onChange("ground")}>Bazament</button>
+      <button type="button" className={`chip${mount === "wall" ? " on" : ""}`} onClick={() => onChange(mount === "wall" ? "" : "wall")}>Mur</button>
+      <button type="button" className={`chip${mount === "ground" ? " on" : ""}`} onClick={() => onChange(mount === "ground" ? "" : "ground")}>Bazament</button>
     </div>
   );
 }

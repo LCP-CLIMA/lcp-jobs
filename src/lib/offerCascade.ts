@@ -97,7 +97,12 @@ function extra(price: string, qty = "1"): OfferHead["gas"] {
   return { on: false, qty, price };
 }
 
-export function makeHead(size: OfferPower, settings: Settings, meters = "3"): OfferHead {
+function cableMeters(meters: string): string {
+  const length = num(meters);
+  return length > 0 ? String(length + 1) : "0";
+}
+
+export function makeHead(size: OfferPower, settings: Settings, meters = "0"): OfferHead {
   const pipes = pipesForPower(size);
   return {
     id: nid("head"),
@@ -115,16 +120,16 @@ export function makeHead(size: OfferPower, settings: Settings, meters = "3"): Of
     suction: pipes.suction,
     suctionM: meters,
     suctionPrice: settings.pipe[pipes.suction] || "355",
-    cable3M: String((num(meters) || 3) + 1),
+    cable3M: cableMeters(meters),
     cable3Price: settings.cable3 || "130",
-    cable5M: String((num(meters) || 3) + 1),
+    cable5M: cableMeters(meters),
     cable5Price: settings.cable5 || "130",
-    mount: "wall",
-    mountPrice: settings.mountWall || "1500",
+    mount: "",
+    mountPrice: "0",
     drainM: meters,
     drainPrice: settings.drain || "60",
     gas: extra(String(gasRate(settings)), "0.5"),
-    insulation: extra("150", meters),
+    insulation: extra("150", "3"),
     breaker: extra("2500"),
     pump: extra("8500"),
     pads: extra("1200"),
@@ -163,20 +168,20 @@ export function makeBlock(kind: "single" | "multi", settings: Settings, size: Of
     outdoorLaborPrice: "8000",
     outdoorBuy: outdoorBuyPrice("27k"),
     outdoorPrice: outdoorSellPrice("27k"),
-    outdoorMount: "wall",
-    outdoorMountPrice: settings.mountWall || "1500",
+    outdoorMount: "",
+    outdoorMountPrice: "0",
     outdoorPads: false,
     outdoorPadsPrice: "1200",
     outdoorBreaker: false,
     outdoorBreakerPrice: "2500",
-    outdoorDrainM: "3",
+    outdoorDrainM: "0",
     headCount: 2,
     heads: kind === "multi" ? [makeHead("9k", settings), makeHead("12k", settings)] : [],
   };
 }
 
 export function emptyCascade(settings: Settings): OfferCascade {
-  return { blocks: [], km: "0", kmRate: fuelRate(settings), otherExpense: "0", kitQty: "1", kitPrice: installKit(settings) };
+  return { blocks: [], km: "0", kmRate: fuelRate(settings), otherExpense: "0", kitQty: "1", kitPrice: "0" };
 }
 
 export function withSingleSize(block: OfferBlock, size: OfferPower, settings: Settings): OfferBlock {
@@ -270,9 +275,10 @@ export function changePipeMeters(head: OfferHead, side: "liquid" | "suction", me
     else next.suctionManual = true;
   }
   const lineset = linesetMeters(next);
-  if (head.cable3Manual !== true && num(head.cable3M) === previous + 1) next.cable3M = String(lineset + 1);
-  if (head.cable5Manual !== true && num(head.cable5M) === previous + 1) next.cable5M = String(lineset + 1);
-  if (head.drainManual !== true && num(head.drainM) === previous) next.drainM = String(lineset);
+  const cableFollows = (cable: string) => previous === 0 ? num(cable) === 0 : num(cable) === previous + 1;
+  if (head.cable3Manual !== true && cableFollows(head.cable3M)) next.cable3M = cableMeters(String(lineset));
+  if (head.cable5Manual !== true && cableFollows(head.cable5M)) next.cable5M = cableMeters(String(lineset));
+  if (head.drainManual !== true && num(head.drainM) === previous) next.drainM = lineset > 0 ? String(lineset) : "0";
   return next;
 }
 
@@ -323,8 +329,10 @@ export function applyMargin(buy: string, sell: string, mode: MarginMode | undefi
   return { buy, sell: next, marginMode, marginValue: marginFromSell(buy, next, marginMode) };
 }
 
-export function mountPrice(mount: OfferMount, settings: Settings): string {
-  return (mount === "ground" ? settings.mountGround : settings.mountWall) || (mount === "ground" ? "4000" : "1500");
+export function mountPrice(mount: OfferMount | undefined, settings: Settings): string {
+  if (mount === "") return "0";
+  if (mount === "ground") return settings.mountGround || "4000";
+  return settings.mountWall || "1500";
 }
 
 export function outdoorPrice(size: OfferOutdoorPower): string {

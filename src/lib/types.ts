@@ -316,7 +316,7 @@ export type Offer = {
 
 export type OfferPower = "9k" | "12k" | "18k" | "24k";
 export type OfferOutdoorPower = "18k" | "21k" | "24k" | "27k" | "30k" | "36k" | "42k" | "48k";
-export type OfferMount = "wall" | "ground";
+export type OfferMount = "" | "wall" | "ground";
 export type OfferSide = "" | "left" | "right";
 
 export type OfferExtra = {

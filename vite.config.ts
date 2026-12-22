@@ -26,7 +26,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        cacheId: "lcp-jobs-v20",
+        cacheId: "lcp-jobs-v21",
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,

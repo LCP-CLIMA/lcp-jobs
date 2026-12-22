@@ -13,6 +13,7 @@ import {
   applyHeadSize,
   applyJobMargin,
   changePipe,
+  changeFollowMeter,
   changePipeMeters,
   makeHead,
   quoteCascade,
@@ -34,7 +35,7 @@ describe("offer cascade", () => {
     const indoor = headMaterialCost(withPads, settings, { bracket: false, pads: false });
     const single = headMaterialCost(withPads, settings, { bracket: true, pads: true });
     expect(single).toBeGreaterThan(indoor);
-    const drained = outdoorMaterialCost({ ...block, outdoorDrainM: "4", outdoorPads: false, outdoorBreaker: false }, settings);
+    const drained = outdoorMaterialCost({ ...block, outdoorMount: "wall", outdoorDrainM: "4", outdoorPads: false, outdoorBreaker: false }, settings);
     expect(drained).toBe(Number(settings.mountWall) + 4 * Number(settings.drain));
   });
 
@@ -82,6 +83,7 @@ describe("offer cascade", () => {
     unit.cable3M = "3";
     unit.cable5M = "3";
     unit.drainM = "3";
+    unit.mount = "wall";
     unit.laborOn = true;
     unit.laborPrice = "10000";
     const cascade = { blocks: [block], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "5000" };
@@ -218,8 +220,9 @@ describe("offer cascade", () => {
   it("resets pipes when the BTU changes and pairs a hand-changed pipe", () => {
     const settings = defaultSettings();
     const head = makeHead("12k", settings);
-    expect(head.cable3M).toBe("4");
-    expect(head.drainM).toBe("3");
+    expect(head.cable3M).toBe("0");
+    expect(head.drainM).toBe("0");
+    expect(head.insulation.qty).toBe("3");
     const paired = changePipe(head, "suction", "5/8", settings);
     expect(paired.liquid).toBe("3/8");
     expect(paired.suctionPrice).toBe(settings.pipe["5/8"]);
@@ -234,6 +237,54 @@ describe("offer cascade", () => {
     expect(longer.cable3M).toBe("6");
     expect(longer.cable5M).toBe("6");
     expect(longer.drainM).toBe("5");
+    expect(applyHeadSize(longer, "18k", settings).suctionM).toBe("5");
+  });
+
+  it("starts a new offer at 0 materials and follows a typed lineset", () => {
+    const settings = defaultSettings();
+    const single = makeBlock("single", settings, "12k");
+    const fresh = quoteCascade({ blocks: [single], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings);
+    expect(fresh.materialsTotal).toBe(0);
+    const three = changePipeMeters(single.units[0], "suction", "3");
+    const withLineset = quoteCascade({ blocks: [{ ...single, units: [three] }], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings);
+    expect(withLineset.materialsTotal).toBe(3050);
+    const wall = { ...three, mount: "wall" as const };
+    expect(quoteCascade({ blocks: [{ ...single, units: [wall] }], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings).materialsTotal).toBe(4550);
+    const cleared = { ...wall, mount: "" as const };
+    expect(quoteCascade({ blocks: [{ ...single, units: [cleared] }], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings).materialsTotal).toBe(3050);
+    const ground = { ...three, mount: "ground" as const };
+    expect(quoteCascade({ blocks: [{ ...single, units: [ground] }], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings).materialsTotal).toBe(7050);
+    const multi = makeBlock("multi", settings);
+    expect(quoteCascade({ blocks: [multi], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings).materialsTotal).toBe(0);
+    const mounted = { ...multi, outdoorMount: "wall" as const };
+    expect(quoteCascade({ blocks: [mounted], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings).materialsTotal).toBe(1500);
+    let typed = makeHead("12k", settings);
+    for (const value of ["1", "10"]) typed = changePipeMeters(typed, "suction", value);
+    expect(typed.liquidM).toBe("10");
+    expect(typed.cable3M).toBe("11");
+    expect(typed.drainM).toBe("10");
+    typed = changePipeMeters(typed, "suction", "");
+    expect(typed.cable3M).toBe("0");
+    expect(typed.drainM).toBe("0");
+    typed = changePipeMeters(typed, "liquid", "3");
+    expect(typed.cable3M).toBe("4");
+    const held = changeFollowMeter(typed, "cable3M", "8");
+    const moved = changePipeMeters(held, "suction", "5");
+    expect(moved.cable3M).toBe("8");
+    expect(moved.cable5M).toBe("6");
+    const stored = makeBlock("single", settings, "12k");
+    stored.units[0].liquidM = "3";
+    stored.units[0].suctionM = "3";
+    stored.units[0].cable3M = "4";
+    stored.units[0].cable5M = "4";
+    stored.units[0].drainM = "3";
+    stored.units[0].mount = "wall";
+    const saved = quoteCascade({ blocks: [stored], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "560" }, settings);
+    const again = quoteCascade(JSON.parse(JSON.stringify({ blocks: [stored], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "560" })), settings);
+    expect(again.materialsTotal).toBe(saved.materialsTotal);
+    expect(again.sellTotal).toBe(saved.sellTotal);
+    const missingMount = { ...stored.units[0], mount: undefined as unknown as "wall" };
+    expect(headMaterialCost(missingMount, settings, { bracket: true, pads: true })).toBe(headMaterialCost({ ...stored.units[0], mount: "wall" }, settings, { bracket: true, pads: true }));
   });
 
   it("opens an older offer as a single split and keeps the typed selling price", () => {
