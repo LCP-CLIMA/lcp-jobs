@@ -1,15 +1,74 @@
+var PAGE_CACHE = "lcp-jobs-v19-pages";
+var INDEX = "/lcp-jobs/index.html";
+var NAV_TIMEOUT_MS = 2500;
+
+function isAppNavigation(request) {
+  if (!request || request.mode !== "navigate") return false;
+  var url = new URL(request.url);
+  return url.origin === self.location.origin && (url.pathname === "/lcp-jobs" || url.pathname.indexOf("/lcp-jobs/") === 0);
+}
+
+function cachedPage(request) {
+  return caches.open(PAGE_CACHE).then(function (cache) {
+    return cache.match(INDEX);
+  }).then(function (page) {
+    if (page) return page;
+    return caches.match(INDEX).then(function (precached) {
+      if (precached) return precached;
+      return caches.match(request, { ignoreSearch: true });
+    });
+  });
+}
+
+function networkPage(request) {
+  var url = new URL(request.url);
+  url.searchParams.set("lcp-nav", String(Date.now()));
+  return fetch(url.toString(), { cache: "no-store", credentials: "same-origin", redirect: "follow" }).then(function (response) {
+    if (!response || !response.ok) throw new Error("network");
+    var copy = response.clone();
+    caches.open(PAGE_CACHE).then(function (cache) { return cache.put(INDEX, copy); });
+    return response;
+  });
+}
+
+self.addEventListener("fetch", function (event) {
+  if (!isAppNavigation(event.request)) return;
+  event.respondWith(new Promise(function (resolve, reject) {
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (settled) return;
+      cachedPage(event.request).then(function (cached) {
+        if (settled) return;
+        if (cached) {
+          settled = true;
+          resolve(cached);
+        }
+      });
+    }, NAV_TIMEOUT_MS);
+    networkPage(event.request).then(function (response) {
+      clearTimeout(timer);
+      if (settled) return;
+      settled = true;
+      resolve(response);
+    }).catch(function () {
+      clearTimeout(timer);
+      if (settled) return;
+      cachedPage(event.request).then(function (cached) {
+        if (settled) return;
+        settled = true;
+        if (cached) resolve(cached);
+        else reject(new Error("offline"));
+      });
+    });
+  }));
+});
+
 self.addEventListener("activate", function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.filter(function (key) {
-        return key.indexOf("lcp-jobs-v18") === -1 && key.indexOf("lcp-ocr") === -1;
+        return key.indexOf("lcp-jobs-v19") === -1 && key.indexOf("lcp-ocr") === -1;
       }).map(function (key) { return caches.delete(key); }));
-    }).then(function () {
-      return self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    }).then(function (clients) {
-      clients.forEach(function (client) {
-        if (client.url && "navigate" in client) client.navigate(client.url);
-      });
     }),
   );
 });
