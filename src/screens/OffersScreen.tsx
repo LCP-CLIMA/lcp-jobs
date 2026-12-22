@@ -206,6 +206,7 @@ function CascadeEditor({
           <div className="kv"><span>Blerje pajisjesh</span><b data-testid="buy-total">{all(quote.equipmentBuy)}</b></div>
           <div className="kv"><span>Materiale</span><b data-testid="materials-total">{all(quote.materialsTotal)}</b></div>
           <div className="kv"><span>Punë dore / Montim</span><b data-testid="labor-total">{all(quote.laborTotal)}</b></div>
+          <div className="kv"><span>Kostoja totale</span><b data-testid="cost-total">{all(quote.expenses)}</b></div>
           <div className="kv"><span>TVSH në çmimin e klientit (21%)</span><b data-testid="customer-vat-summary">{all(quote.customerVat)}</b></div>
           <label className="check-row">
             <input data-testid="show-vat" type="checkbox" checked={offer.showVat === true} onChange={(event) => onChange({ ...offer, showVat: event.target.checked })} />

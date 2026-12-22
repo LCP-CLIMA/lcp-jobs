@@ -56,12 +56,49 @@ describe("offer cascade", () => {
     expect(quote.customerVat).toBe(Math.round(quote.sellTotal * 21 / 121));
     expect(quote.customerNet).toBe(quote.sellTotal - quote.customerVat);
     expect(quote.vatGap).toBe(Math.round((quote.sellTotal - quote.equipmentBuy - quote.materialsTotal) * 21 / 121));
-    expect(quote.profit).toBe(quote.sellTotal - quote.equipmentBuy - quote.materialsTotal - quote.laborTotal - quote.vatGap);
+    expect(quote.expenses).toBe(quote.equipmentBuy + quote.materialsTotal + quote.laborTotal);
+    expect(quote.profit).toBe(quote.sellTotal - quote.expenses - quote.vatGap);
     const empty = quoteCascade({ blocks: [], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "5000" }, settings);
     expect(empty.sellTotal).toBe(0);
     expect(empty.customerVat).toBe(0);
     expect(empty.vatGap).toBe(0);
     expect(empty.profit).toBe(0);
+  });
+
+  it("keeps labour inside the selling price and out of the purchase VAT deduction", () => {
+    const settings = defaultSettings();
+    const block = makeBlock("single", settings, "12k");
+    const unit = block.units[0];
+    unit.unitBuy = "76000";
+    unit.unitPrice = "120000";
+    unit.liquidM = "3";
+    unit.suctionM = "3";
+    unit.cable3M = "3";
+    unit.cable5M = "3";
+    unit.drainM = "3";
+    unit.laborOn = true;
+    unit.laborPrice = "10000";
+    const cascade = { blocks: [block], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "5000" };
+    const quote = quoteCascade(cascade, settings);
+    expect(quote.materialsTotal).toBe(9290);
+    expect(quote.expenses).toBe(95290);
+    expect(quote.sellTotal).toBe(120000);
+    expect(quote.customerVat).toBe(20826);
+    expect(quote.customerNet).toBe(99174);
+    expect(quote.vatGap).toBe(6024);
+    expect(quote.profit).toBe(18686);
+    const noLabour = quoteCascade({ ...cascade, blocks: [{ ...block, units: [{ ...unit, laborOn: false, laborPrice: "0" }] }] }, settings);
+    expect(noLabour.sellTotal).toBe(120000);
+    expect(noLabour.laborTotal).toBe(0);
+    expect(noLabour.expenses).toBe(85290);
+    expect(noLabour.vatGap).toBe(6024);
+    expect(noLabour.profit).toBe(28686);
+    const offer = { ...createOffer("12k"), cascade };
+    const text = customerOfferText(offer, settings);
+    expect(text).toContain(FREE_INSTALL);
+    expect(text).not.toContain("10000");
+    expect(text).not.toContain("Punë dore");
+    expect(text).not.toContain("95290");
   });
 
   it("shares only the customer lines, with the free benefits and optional VAT", () => {

@@ -380,10 +380,12 @@ export function quoteCascade(cascade: OfferCascade, settings: Settings): Cascade
   const work = units.reduce((sum, unit) => sum + unit.labor, 0);
   const materialsTotal = units.reduce((sum, unit) => sum + unit.materials, 0) + fuel + kit;
   const sellTotal = equipmentSell;
-  const expenses = equipmentBuy + materialsTotal;
+  // Labour is an internal cost, like materials, and stays inside the selling price.
+  // Input VAT is deducted only on units and materials, never on labour.
+  const expenses = equipmentBuy + materialsTotal + work;
   const customerVat = Math.round(sellTotal * 21 / 121);
   const vatGap = sellTotal === 0 ? 0 : Math.round((sellTotal - equipmentBuy - materialsTotal) * 21 / 121);
-  const profit = sellTotal === 0 ? 0 : sellTotal - equipmentBuy - materialsTotal - work - vatGap;
+  const profit = sellTotal === 0 ? 0 : sellTotal - expenses - vatGap;
   const netSell = sellTotal - customerVat;
   return {
     units,
