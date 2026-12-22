@@ -382,7 +382,7 @@ export function quoteCascade(cascade: OfferCascade, settings: Settings): Cascade
   const sellTotal = equipmentSell + work;
   const expenses = equipmentBuy + materialsTotal;
   const gap = sellTotal - expenses;
-  const profit = gap / 1.21;
+  const profit = sellTotal === 0 ? 0 : gap / 1.21;
   const netSell = sellTotal / 1.21;
   return {
     units,
@@ -394,7 +394,7 @@ export function quoteCascade(cascade: OfferCascade, settings: Settings): Cascade
     sellTotal,
     laborTotal: work,
     expenses,
-    vatGap: gap * 21 / 121,
+    vatGap: sellTotal === 0 ? 0 : gap * 21 / 121,
     profit,
     profitPercent: netSell > 0 ? (profit / netSell) * 100 : 0,
     customerVat: sellTotal * 21 / 121,
@@ -434,6 +434,11 @@ export function setQuoteMoney(offer: Offer, key: string, field: "buy" | "sell", 
 }
 
 export const FREE_INSTALL = "Montimi i përfshirë falas";
+export const PAID_INSTALL = "Montimi i përfshirë";
+
+export function installLine(laborTotal: number): string {
+  return laborTotal > 0 ? PAID_INSTALL : FREE_INSTALL;
+}
 export const GAS_WARRANTY = "Garanci 10-vjeçare për çdo rrjedhje gazi në të ardhmen";
 export const FREE_MEMBERSHIP = "1 vit abonim vjetor falas i përfshirë me blerjen: 2 vizita në vit (një para verës dhe një para dimrit); njëra nga vizitat mund të përfshijë pastrim të plotë të sistemit nëse është e nevojshme.";
 
@@ -457,7 +462,7 @@ export function customerOfferText(offer: Offer, settings: Settings): string {
       if (unit.serial.trim()) lines.push(`Nr. serial: ${unit.serial.trim()}`);
     }
   }
-  lines.push(FREE_INSTALL, GAS_WARRANTY, FREE_MEMBERSHIP, `Totali i ofertës: ${all(quote.sellTotal)}`);
+  lines.push(installLine(quote.laborTotal), GAS_WARRANTY, FREE_MEMBERSHIP, `Totali i ofertës: ${all(quote.sellTotal)}`);
   if (offer.showVat) {
     lines.push(`Pa TVSH: ${all(quote.customerNet)}`, `Përfshirë TVSH 21%: ${all(quote.customerVat)}`);
   }

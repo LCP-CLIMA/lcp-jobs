@@ -399,6 +399,7 @@ a { color: var(--blue-2); }
 .report-text { white-space: pre-wrap; font: inherit; margin: 0; }
 
 .customer-print { display: none; }
+.customer-print .offer-logo { margin-bottom: 28px; clip-path: inset(2px); }
 .offer-cascade { padding-bottom: 72px; }
 .offer-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .offer-pills .chip { min-width: 44px; min-height: 48px; white-space: normal; }

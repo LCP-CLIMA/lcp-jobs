@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { formatDate } from "../lib/format";
 import {
-  FREE_INSTALL,
+  installLine,
   FREE_MEMBERSHIP,
   GAS_WARRANTY,
   LIQUID_PIPES,
@@ -205,11 +205,12 @@ function CascadeEditor({
           <div className="kv"><span>Blerje pajisjesh</span><b data-testid="buy-total">{all(quote.equipmentBuy)}</b></div>
           <div className="kv"><span>Materiale</span><b data-testid="materials-total">{all(quote.materialsTotal)}</b></div>
           <div className="kv"><span>Punë dore / Montim</span><b data-testid="labor-total">{all(quote.laborTotal)}</b></div>
-          <div className="kv"><span>TVSH (21%)</span><b data-testid="vat-gap">{all(quote.vatGap)}</b></div>
+          <div className="kv"><span>TVSH në çmimin e klientit (21%)</span><b data-testid="customer-vat-summary">{all(quote.customerVat)}</b></div>
           <label className="check-row">
             <input data-testid="show-vat" type="checkbox" checked={offer.showVat === true} onChange={(event) => onChange({ ...offer, showVat: event.target.checked })} />
             <span>Shfaq TVSH klientit</span>
           </label>
+          <div className="kv"><span>TVSH pas zbritjes së blerjeve</span><b data-testid="vat-gap">{all(quote.vatGap)}</b></div>
           <div className="kv"><span>Fitimi neto</span><b data-testid="net-profit">{all(quote.profit)} · {quote.profitPercent.toFixed(1)}%</b></div>
           <div className="kv total-line"><span>Totali i ofertës</span><b data-testid="offer-grand-total">{all(quote.sellTotal)}</b></div>
           <label className="check-row">
@@ -224,7 +225,7 @@ function CascadeEditor({
         <button type="button" className="btn" data-testid="print-share" onClick={() => setShareOpen((open) => !open)}>Print / Share</button>
         {shareOpen ? (
           <div className="stack" data-testid="print-share-menu">
-            <button type="button" className="btn" data-testid="print-offer" onClick={() => { onSave(); window.print(); }}>Printo</button>
+            <button type="button" className="btn" data-testid="print-offer" onClick={() => { onSave(); window.print(); }}>Print</button>
             <button
               type="button"
               className="btn"
@@ -234,7 +235,7 @@ function CascadeEditor({
                 void shareOfferImage(card).then((result) => setShareNote(result === "shared" ? "Oferta u nda." : "Imazhi u shkarkua."), () => setShareNote("Ndarja u anulua."));
               }}
             >
-              Shpërndaj PNG
+              Share
             </button>
           </div>
         ) : null}
@@ -275,7 +276,7 @@ function CustomerSheet({ card }: { card: ReturnType<typeof offerCard> }) {
           {unit.serial.trim() ? <p>Nr. serial: {unit.serial.trim()}</p> : null}
         </div>
       )) : null}
-      <p>{FREE_INSTALL}</p>
+      <p>{installLine(card.laborTotal)}</p>
       <p>{GAS_WARRANTY}</p>
       <p>{FREE_MEMBERSHIP}</p>
       <div className="kv total-line" data-testid="customer-total"><span>Totali i ofertës</span><b>{all(card.total)}</b></div>

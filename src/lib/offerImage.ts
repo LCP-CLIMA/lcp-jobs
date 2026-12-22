@@ -1,8 +1,8 @@
 import logoUrl from "../assets/logo.jpg";
 import {
-  FREE_INSTALL,
   FREE_MEMBERSHIP,
   GAS_WARRANTY,
+  installLine,
   type CascadeQuote,
 } from "./offerCascade";
 import type { Offer } from "./types";
@@ -16,6 +16,7 @@ export type OfferCard = {
   units: { title: string; model: string; serial: string }[];
   showModel: boolean;
   showVat: boolean;
+  laborTotal: number;
   total: number;
   vat: number;
   net: number;
@@ -38,6 +39,7 @@ export function offerCard(offer: Offer, quote: CascadeQuote, date: string): Offe
     units: quote.units.map((unit) => ({ title: unit.title, model: unit.model, serial: unit.serial })),
     showModel: offer.showModel === true,
     showVat: offer.showVat === true,
+    laborTotal: quote.laborTotal,
     total: quote.sellTotal,
     vat: quote.customerVat,
     net: quote.customerNet,
@@ -76,7 +78,7 @@ export async function offerPngBlob(card: OfferCard): Promise<Blob> {
   const pad = 64;
   const inner = WIDTH - pad * 2;
   ctx.font = "32px sans-serif";
-  const benefitLines = [FREE_INSTALL, GAS_WARRANTY, FREE_MEMBERSHIP].flatMap((line) => wrap(ctx, line, inner));
+  const benefitLines = [installLine(card.laborTotal), GAS_WARRANTY, FREE_MEMBERSHIP].flatMap((line) => wrap(ctx, line, inner));
   const modelLines = card.showModel
     ? card.units.flatMap((unit) => {
       const rows = [unit.title];
@@ -95,8 +97,9 @@ export async function offerPngBlob(card: OfferCard): Promise<Blob> {
   ctx.fillRect(40, 40, WIDTH - 80, height - 80);
 
   const drawLogo = Math.min(180, logo.width);
-  ctx.drawImage(logo, pad, 64, drawLogo, drawLogo * (logo.height / logo.width));
-  let y = 64 + drawLogo * (logo.height / logo.width) + 36;
+  const inset = 6;
+  ctx.drawImage(logo, inset, inset, logo.width - inset * 2, logo.height - inset * 2, pad, 64, drawLogo, drawLogo * (logo.height / logo.width));
+  let y = 64 + drawLogo * (logo.height / logo.width) + 72;
   ctx.fillStyle = "#0a1f33";
   ctx.font = "700 54px sans-serif";
   ctx.fillText("OFERTË", pad, y);

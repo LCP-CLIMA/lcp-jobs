@@ -55,6 +55,12 @@ describe("offer cascade", () => {
     const gap = quote.sellTotal - quote.expenses;
     expect(quote.vatGap).toBeCloseTo(gap * 21 / 121, 6);
     expect(quote.profit).toBeCloseTo(gap / 1.21, 6);
+    expect(quote.customerVat).toBeCloseTo(quote.sellTotal * 21 / 121, 6);
+    const empty = quoteCascade({ blocks: [], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "5000" }, settings);
+    expect(empty.sellTotal).toBe(0);
+    expect(empty.customerVat).toBe(0);
+    expect(empty.vatGap).toBe(0);
+    expect(empty.profit).toBe(0);
   });
 
   it("shares only the customer lines, with the free benefits and optional VAT", () => {
