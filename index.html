@@ -14,7 +14,7 @@
     <title>LCP Clima</title>
     <script>
       (function () {
-        var VERSION = "v23-2026-12-22";
+        var VERSION = "v23.1-2026-12-22";
         try { if (localStorage.getItem("lcp-build") === VERSION) return; } catch (e) {}
         function finish() {
           try { localStorage.setItem("lcp-build", VERSION); } catch (e) {}
@@ -41,7 +41,7 @@
   </head>
   <body>
     <div id="root"></div>
-    <p id="lcp-version" class="no-print" style="margin:0;padding:6px 12px 10px;text-align:center;font:14px sans-serif;color:#4a5f75">v23 · 22 Dec</p>
+    <p id="lcp-version" class="no-print" style="margin:0;padding:6px 12px 10px;text-align:center;font:14px sans-serif;color:#4a5f75">v23.1 · 22 Dec</p>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

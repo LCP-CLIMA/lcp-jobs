@@ -11,6 +11,7 @@ import {
   SUCTION_PIPES,
   applyHeadSize,
   applyDesiredSell,
+  parseDesiredSell,
   applyJobMargin,
   changeFollowMeter,
   changePipe,
@@ -258,13 +259,14 @@ function CascadeEditor({
           <Field label="Çmimi i dëshiruar i shitjes (me TVSH)">
             <input
               data-testid="desired-sell"
-              inputMode="decimal"
+              inputMode="numeric"
               value={desiredDraft ?? String(quote.sellTotal)}
               onChange={(event) => {
                 const typed = event.target.value;
                 setDesiredDraft(typed);
-                if (typed.trim() === "" || !Number.isFinite(Number(typed))) return;
-                onChange({ ...offer, cascade: applyDesiredSell(cascade, settings, Number(typed)) });
+                const total = parseDesiredSell(typed);
+                if (total == null) return;
+                onChange({ ...offer, cascade: applyDesiredSell(cascade, settings, total) });
               }}
               onBlur={() => setDesiredDraft(null)}
             />

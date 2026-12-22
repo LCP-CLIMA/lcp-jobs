@@ -591,6 +591,13 @@ export function applyJobMargin(cascade: OfferCascade, settings: Settings, mode: 
   return { ...splitSellTotal(cascade, total), marginMode: mode, marginValue: margin, priceLock: "margin" };
 }
 
+/** Whole ALL from the desired-sell box. Commas, dots and spaces are grouping only. */
+export function parseDesiredSell(typed: string): number | null {
+  const digits = typed.replace(/\D/g, "");
+  if (!digits) return null;
+  return Number(digits);
+}
+
 /** Spread a VAT-inclusive customer total across unit selling prices. Empty input is ignored by the caller. */
 export function applyDesiredSell(cascade: OfferCascade, settings: Settings, total: number): OfferCascade {
   return syncOfferMoney({ ...splitSellTotal(cascade, total), priceLock: "sell" }, settings);

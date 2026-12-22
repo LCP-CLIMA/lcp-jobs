@@ -15,6 +15,7 @@ import {
   cascadeFromLegacy,
   applyHeadSize,
   applyDesiredSell,
+  parseDesiredSell,
   applyJobMargin,
   changePipe,
   changeFollowMeter,
@@ -376,6 +377,15 @@ describe("offer cascade", () => {
     const opened = JSON.parse(JSON.stringify({ blocks: [single], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }));
     expect(quoteCascade(opened, settings).sellTotal).toBe(before.sellTotal);
     expect(opened.blocks[0].units[0].unitPrice).toBe(single.units[0].unitPrice);
+  });
+
+  it("reads a desired selling price from grouped digits only", () => {
+    expect(parseDesiredSell("140000")).toBe(140000);
+    expect(parseDesiredSell("140,000")).toBe(140000);
+    expect(parseDesiredSell("140.000")).toBe(140000);
+    expect(parseDesiredSell("140 000")).toBe(140000);
+    expect(parseDesiredSell("")).toBeNull();
+    expect(parseDesiredSell("ALL")).toBeNull();
   });
 
   it("opens an older offer as a single split and keeps the typed selling price", () => {
