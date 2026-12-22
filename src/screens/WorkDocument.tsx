@@ -26,7 +26,6 @@ export function workDocumentLines(job: InstallJob, settings: Settings): string[]
     cascade: job.cascadeSnapshot,
   };
   const lines = ["Fletë pune dhe garancie", job.customerName, job.phone, job.address].filter((line) => line.trim());
-  if (job.installDate) lines.push(formatDate(job.installDate));
   for (const line of customerOfferLines(offer)) {
     const serial = job.headSerials?.[line] || (line.includes("jashtme") ? job.serial : "");
     lines.push(serial ? `${line} · Nr. serial: ${serial}` : line);
@@ -65,7 +64,7 @@ export function WorkDocument({ job, settings }: { job: InstallJob; settings: Set
       {job.phone ? <p><b>Telefoni:</b> {job.phone}</p> : null}
       {job.installDate ? <p>{formatDate(job.installDate)}</p> : null}
       <ul className="offer-bullets">
-        {lines.filter((line) => line !== "Fletë pune dhe garancie" && line !== job.customerName && line !== job.phone && line !== job.address && !line.startsWith("Totali") && !line.startsWith("Çmimi") && !line.startsWith("TVSH") && !line.startsWith("Fatura") && !line.startsWith("Ky dokument")).map((line) => (
+        {lines.filter((line) => line !== "Fletë pune dhe garancie" && line !== job.customerName && line !== job.phone && line !== job.address && line !== formatDate(job.installDate || "") && !line.startsWith("Totali") && !line.startsWith("Çmimi") && !line.startsWith("TVSH") && !line.startsWith("Fatura") && !line.startsWith("Ky dokument")).map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>

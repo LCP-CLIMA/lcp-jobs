@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { customerOfferLines, includedOfferLines, offerCopy } from "../lib/offerCascade";
-import { formatDate } from "../lib/format";
 import { isFinished } from "../lib/status";
 import type { InstallJob, Offer, Settings } from "../lib/types";
 import { Field } from "../ui";
@@ -16,6 +15,7 @@ export function AcceptedJobScreen({
   settings,
   onSave,
   onUndo,
+  onDelete,
   onPrint,
 }: {
   job: InstallJob;
@@ -23,10 +23,13 @@ export function AcceptedJobScreen({
   settings: Settings;
   onSave: (job: InstallJob) => void;
   onUndo: () => void;
+  onDelete: () => void;
   onPrint: () => void;
 }) {
   const [draft, setDraft] = useState(job);
   const [askUndo, setAskUndo] = useState(false);
+  const [askDelete, setAskDelete] = useState(false);
+  const [shareNote, setShareNote] = useState("");
   const snapshotOffer: Offer = {
     id: offer?.id || draft.sourceOfferId || draft.id,
     customerName: draft.customerName,
@@ -63,7 +66,7 @@ export function AcceptedJobScreen({
         <Field label="Nr. serial i njësisë së jashtme">
           <input data-testid="outdoor-serial" value={draft.serial || ""} onChange={(event) => save({ ...draft, serial: event.target.value })} />
         </Field>
-        {lines.filter((line) => line.startsWith("Koka ") || line.startsWith("Njësia ")).map((line) => (
+        {lines.filter((line) => line.startsWith("Koka ")).map((line) => (
           <Field key={line} label={`Nr. serial · ${line}`}>
             <input value={draft.headSerials?.[line] || ""} onChange={(event) => save({ ...draft, headSerials: { ...draft.headSerials, [line]: event.target.value } })} />
           </Field>
@@ -87,10 +90,18 @@ export function AcceptedJobScreen({
         {finished ? (
           <div className="actions">
             <button type="button" className="btn" data-testid="print-work" onClick={onPrint}>Print</button>
-            <button type="button" className="btn" data-testid="share-work" onClick={() => void shareWork(draft, settings)}>Share</button>
+            <button type="button" className="btn" data-testid="share-work" onClick={() => void shareWork(draft, settings).then(setShareNote)}>Share</button>
           </div>
         ) : null}
         {!finished ? <button type="button" className="btn" data-testid="undo-accept" onClick={() => setAskUndo(true)}>Kthe në ofertë</button> : null}
+        {shareNote ? <p className="hint" data-testid="share-note">{shareNote}</p> : null}
+        <button type="button" className="btn danger" data-testid="delete-job" onClick={() => setAskDelete(true)}>Fshi punën</button>
+        {askDelete ? (
+          <div className="callout">
+            <p>Të fshihet kjo punë?</p>
+            <button type="button" className="btn danger" data-testid="confirm-delete-job" onClick={onDelete}>Po</button>
+          </div>
+        ) : null}
         {askUndo ? (
           <div className="callout">
             <p>Të kthehet kjo punë në ofertë?</p>
@@ -99,19 +110,33 @@ export function AcceptedJobScreen({
         ) : null}
       </section>
       <WorkDocument job={draft} settings={settings} />
-      <p className="hint no-print">{formatDate(draft.date)}</p>
       <p hidden>{includedOfferLines(settings).join(" ")}</p>
     </div>
   );
 }
 
-async function shareWork(job: InstallJob, settings: Settings) {
-  const text = [
-    "Fletë pune dhe garancie",
-    job.customerName,
-    job.invoiceNo ? `Fatura tatimore nr. ${job.invoiceNo}` : "",
-    `Totali: ${all(job.cascadeSell || 0)}`,
-    job.jobWarranty || offerCopy(settings).warranty,
-  ].filter(Boolean).join("\n");
-  if (navigator.share) await navigator.share({ title: "Fletë pune dhe garancie", text });
+async function shareWork(job: InstallJob, settings: Settings): Promise<string> {
+  const { workDocumentLines } = await import("./WorkDocument");
+  const text = workDocumentLines(job, settings).join("\n");
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: "Fletë pune dhe garancie", text });
+      return "U nda.";
+    }
+  } catch {
+    /* fall through to copy */
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    return "U kopjua për shpërndarje";
+  } catch {
+    const blob = new Blob([text], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "flete-pune.txt";
+    link.click();
+    URL.revokeObjectURL(url);
+    return "U shkarkua";
+  }
 }

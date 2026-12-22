@@ -299,6 +299,18 @@ export function App() {
                 commit({ name: "offer", id: current.sourceOfferId || "" });
               });
             }}
+            onDelete={() => {
+              const offer = offers.find((item) => item.id === current.sourceOfferId);
+              if (offer) {
+                const next = { ...offer, acceptedJobId: undefined };
+                void saveOffer(next);
+                setOffers((list) => list.map((item) => item.id === next.id ? next : item));
+              }
+              void deleteJob(current.id).then(() => {
+                setJobs((list) => list.filter((job) => job.id !== current.id));
+                commit({ name: "main", tab: "jobs" });
+              });
+            }}
             onPrint={() => commit({ name: "print", id: current.id, mode: "quote" })}
           />
         ) : null}
@@ -325,7 +337,13 @@ export function App() {
         ) : null}
         {ready && route.name === "job" && !current ? <p>Kjo punë nuk është në këtë telefon.</p> : null}
         {ready && settings && route.name === "print" && current && current.kind === "install" && current.sourceOfferId ? (
-          <WorkDocument job={current} settings={settings} />
+          <>
+            <div className="actions no-print" data-testid="print-toolbar">
+              <button type="button" className="btn" onClick={() => commit({ name: "job", id: current.id })}>Mbrapa</button>
+              <button type="button" className="btn gold" data-testid="print-now" onClick={() => window.print()}>Print</button>
+            </div>
+            <WorkDocument job={current} settings={settings} />
+          </>
         ) : null}
         {ready && settings && route.name === "print" && current && !(current.kind === "install" && current.sourceOfferId) ? (
           <CustomerPage

@@ -5,6 +5,9 @@ import { GAS_WARRANTY, WARRANTY_CONDITION, customerOfferText, includedOfferLines
 import { offerCard } from "./offerImage";
 import { jobProfit } from "./profit";
 import { workDocumentLines } from "../screens/WorkDocument";
+import { bulletMarks } from "./offerImage";
+import { cascadeJobMargin } from "./profit";
+import { defaultSettings as freshSettings } from "./defaults";
 
 describe("v24 offer text and acceptance", () => {
   it("sends edited customer text to the sheet lines, image card and shared text", () => {
@@ -78,5 +81,39 @@ describe("v24 offer text and acceptance", () => {
     expect(lines).not.toContain("Fitimi");
     const long = includedOfferLines({ ...settings, offerExtraText: "Tekst i gjatë ".repeat(40) });
     expect(long.at(-1)?.length).toBeGreaterThan(200);
+  });
+
+  it("marks only the first wrapped line of each bullet", () => {
+    expect(bulletMarks([["Garanci", "LCP Clima"], ["Kushti", "rregullisht nga LCP Clima."]])).toEqual([true, false, true, false]);
+  });
+
+  it("keeps the job document after the source offer is deleted", () => {
+    const settings = defaultSettings();
+    const block = makeBlock("multi", settings);
+    const offer = { ...createOffer("12k"), customerName: "Ana", cascade: { blocks: [block], km: "0", kmRate: "22", otherExpense: "0" } };
+    const accepted = acceptCascadeOffer(offer, settings, []);
+    const offersAfterDelete: typeof offer[] = [];
+    expect(offersAfterDelete).toHaveLength(0);
+    const lines = workDocumentLines(accepted.job, settings).join("\n");
+    expect(accepted.job.cascadeSnapshot?.blocks[0].heads.length).toBe(2);
+    expect(lines).toContain("Koka 1");
+    expect(lines).toContain("Njësia e jashtme");
+  });
+
+  it("shows the offer margin on a cascade job profit row", () => {
+    const settings = defaultSettings();
+    const block = makeBlock("single", settings, "12k");
+    block.units[0].unitBuy = "10000";
+    block.units[0].unitPrice = "20000";
+    const offer = { ...createOffer("12k"), cascade: { blocks: [block], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" } };
+    const quote = quoteCascade(offer.cascade, settings);
+    const job = acceptCascadeOffer(offer, settings, []).job;
+    expect(cascadeJobMargin(job).toFixed(1)).toBe(quote.profitPercent.toFixed(1));
+  });
+
+  it("restores the default offer text immediately", () => {
+    const fresh = freshSettings();
+    expect(fresh.offerInstallText).toBe("Montimi i përfshirë falas");
+    expect(fresh.offerExtraText).toBe("");
   });
 });

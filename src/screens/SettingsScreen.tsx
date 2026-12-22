@@ -234,13 +234,18 @@ export function SettingsScreen({
               <p>Të kthehet teksti fillestar i ofertës?</p>
               <button type="button" className="btn" data-testid="confirm-reset-text" onClick={() => {
                 const fresh = defaultSettings();
-                update({
+                const next = {
+                  ...settings,
                   offerInstallText: fresh.offerInstallText,
                   offerWarrantyText: fresh.offerWarrantyText,
                   offerWarrantyCondition: fresh.offerWarrantyCondition,
                   offerMembershipText: fresh.offerMembershipText,
                   offerExtraText: "",
-                });
+                };
+                window.clearTimeout(timer.current);
+                queued.current = null;
+                onChange(next);
+                void saveSettings(next);
                 setAskReset(false);
               }}>Po</button>
             </div>

@@ -430,6 +430,8 @@ a { color: var(--blue-2); }
 .sign em { font-family: Fraunces, Georgia, serif; font-size: 1.4rem; }
 
 .work-document { display: block; }
+.work-document .kv.total-line { overflow: visible; line-height: 1.45; min-height: 48px; align-items: center; padding-top: 10px; padding-bottom: 10px; }
+.work-document .kv.total-line span, .work-document .kv.total-line b { overflow: visible; line-height: 1.45; }
 @media print {
   body { background: white; }
   .app { max-width: none; }

@@ -12,6 +12,12 @@ export type ProfitRow = {
   running: number;
 };
 
+export function cascadeJobMargin(job: JobRecord): number {
+  if (job.kind !== "install" || job.cascadeProfit == null) return 0;
+  const cost = job.cascadeCost || 0;
+  return cost > 0 ? (job.cascadeProfit / cost) * 100 : 0;
+}
+
 export function jobProfit(job: JobRecord): number {
   if (job.kind === "install" && job.cascadeProfit != null) return job.cascadeProfit;
   return isService(job) ? serviceCompute(job).net : compute(job).net;

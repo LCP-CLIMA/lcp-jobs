@@ -714,9 +714,9 @@ export function customerOfferText(offer: Offer, settings: Settings): string {
     `Emri: ${offer.customerName || "—"}`,
     `Adresa: ${offer.address || "—"}`,
     `Telefoni: ${offer.phone || "—"}`,
-    ...customerOfferLines(offer),
+    ...customerOfferLines(offer).map((line) => `• ${line}`),
   ];
-  lines.push(...includedOfferLines(settings));
+  for (const line of includedOfferLines(settings)) lines.push(`• ${line}`);
   if (offer.showVat) {
     lines.push(`Çmimi pa TVSH: ${all(quote.customerNet)}`, `TVSH 21%: ${all(quote.customerVat)}`);
   }

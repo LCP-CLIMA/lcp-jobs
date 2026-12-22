@@ -73,6 +73,11 @@ function loadLogo(): Promise<HTMLImageElement> {
   });
 }
 
+/** Only the first wrapped line of a bullet item carries the bullet. */
+export function bulletMarks(items: string[][]): boolean[] {
+  return items.flatMap((lines) => lines.map((_, index) => index === 0));
+}
+
 export async function offerPngBlob(card: OfferCard): Promise<Blob> {
   const logo = await loadLogo();
   const canvas = document.createElement("canvas");
@@ -81,9 +86,10 @@ export async function offerPngBlob(card: OfferCard): Promise<Blob> {
   const pad = 64;
   const inner = WIDTH - pad * 2;
   ctx.font = "32px sans-serif";
-  const benefitLines = card.includedLines.flatMap((line) => wrap(ctx, line, inner - 36));
-  const systemLines = card.customerLines.flatMap((line) => wrap(ctx, line, inner - 36));
-  const height = 980 + systemLines.length * 46 + benefitLines.length * 42 + (card.showVat ? 120 : 40);
+  const benefitItems = card.includedLines.map((line) => wrap(ctx, line, inner - 36));
+  const systemItems = card.customerLines.map((line) => wrap(ctx, line, inner - 36));
+  const lineCount = (items: string[][]) => items.reduce((sum, lines) => sum + lines.length, 0);
+  const height = 980 + lineCount(systemItems) * 46 + systemItems.length * 8 + lineCount(benefitItems) * 42 + benefitItems.length * 8 + (card.showVat ? 120 : 40);
   canvas.width = WIDTH * SCALE;
   canvas.height = height * SCALE;
   ctx.scale(SCALE, SCALE);
@@ -112,17 +118,23 @@ export async function offerPngBlob(card: OfferCard): Promise<Blob> {
   }
   y += 12;
   ctx.font = "700 34px sans-serif";
-  for (const line of systemLines) {
-    ctx.fillText("•", pad, y);
-    ctx.fillText(line, pad + 36, y);
-    y += 46;
+  for (const lines of systemItems) {
+    lines.forEach((line, index) => {
+      if (index === 0) ctx.fillText("•", pad, y);
+      ctx.fillText(line, pad + 36, y);
+      y += 46;
+    });
+    y += 8;
   }
   ctx.font = "32px sans-serif";
   y += 8;
-  for (const line of benefitLines) {
-    ctx.fillText("•", pad, y);
-    ctx.fillText(line, pad + 36, y);
-    y += 42;
+  for (const lines of benefitItems) {
+    lines.forEach((line, index) => {
+      if (index === 0) ctx.fillText("•", pad, y);
+      ctx.fillText(line, pad + 36, y);
+      y += 42;
+    });
+    y += 8;
   }
   y += 20;
   if (card.showVat) {
