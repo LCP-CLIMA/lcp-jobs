@@ -158,6 +158,7 @@ export function makeBlock(kind: "single" | "multi", settings: Settings, size: Of
   return {
     id: nid("block"),
     kind,
+    brand: "",
     size,
     qty: 1,
     units: kind === "single" ? [makeHead(size, settings)] : [],
@@ -407,6 +408,56 @@ export function outdoorMaterialCost(block: OfferBlock, settings: Settings): numb
   return total;
 }
 
+export function btuLabel(size: string): string {
+  const amount = Number(String(size).replace(/k\+?/i, "")) * 1000;
+  return `${amount.toLocaleString("en-US")} BTU`;
+}
+
+function brandWord(block: OfferBlock): string {
+  return (block.brand || "").trim();
+}
+
+function branded(base: string, brand: string): string {
+  return brand ? `${base} ${brand}` : base;
+}
+
+/** Customer-facing system lines. Model and serial sit under the matching unit when asked. */
+export function customerSystemLines(block: OfferBlock, showModel: boolean): string[] {
+  const brand = brandWord(block);
+  const lines: string[] = [];
+  const addUnit = (line: string, model: string, serial: string) => {
+    lines.push(line);
+    if (!showModel) return;
+    if (model.trim()) lines.push(`Modeli: ${model.trim()}`);
+    if (serial.trim()) lines.push(`Nr. serial: ${serial.trim()}`);
+  };
+  if (block.kind === "single") {
+    if (block.units.length <= 1) {
+      const unit = block.units[0];
+      const btu = unit ? btuLabel(unit.size) : btuLabel(block.size);
+      addUnit(`${branded("Kondicioner Single Split", brand)} · ${btu}`, unit?.model || "", unit?.serial || "");
+      return lines;
+    }
+    lines.push(branded("Kondicioner Single Split", brand));
+    block.units.forEach((unit, index) => {
+      addUnit(`${branded(`Njësia ${index + 1}`, brand)} · ${btuLabel(unit.size)}`, unit.model || "", unit.serial || "");
+    });
+    return lines;
+  }
+  lines.push(branded("Kondicioner Multi-Split", brand));
+  addUnit(`${branded("Njësia e jashtme", brand)} · ${btuLabel(block.outdoorSize)}`, block.outdoorModel || "", block.outdoorSerial || "");
+  block.heads.forEach((head, index) => {
+    addUnit(`${branded(`Koka ${index + 1}`, brand)} · ${btuLabel(head.size)}`, head.model || "", head.serial || "");
+  });
+  return lines;
+}
+
+export function customerOfferLines(offer: Offer): string[] {
+  const cascade = offer.cascade;
+  if (!cascade) return [];
+  return cascade.blocks.flatMap((block) => customerSystemLines(block, offer.showModel === true));
+}
+
 export function systemTitle(block: OfferBlock): string {
   if (block.kind === "single") {
     const powers = block.units.map((unit) => powerLabel(unit.size)).join(" + ");
@@ -613,16 +664,8 @@ export function customerOfferText(offer: Offer, settings: Settings): string {
     `Emri: ${offer.customerName || "—"}`,
     `Adresa: ${offer.address || "—"}`,
     `Telefoni: ${offer.phone || "—"}`,
-    ...quote.systems,
+    ...customerOfferLines(offer),
   ];
-  if (offer.showModel) {
-    for (const unit of quote.units) {
-      if (!unit.model.trim() && !unit.serial.trim()) continue;
-      lines.push(unit.title);
-      if (unit.model.trim()) lines.push(`Modeli: ${unit.model.trim()}`);
-      if (unit.serial.trim()) lines.push(`Nr. serial: ${unit.serial.trim()}`);
-    }
-  }
   lines.push(FREE_INSTALL, GAS_WARRANTY, FREE_MEMBERSHIP);
   if (offer.showVat) {
     lines.push(`Çmimi pa TVSH: ${all(quote.customerNet)}`, `TVSH 21%: ${all(quote.customerVat)}`);

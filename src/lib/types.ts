@@ -393,6 +393,8 @@ export type OfferHead = {
 export type OfferBlock = {
   id: string;
   kind: "single" | "multi";
+  /** One brand for the whole system. Missing on offers saved before v22. */
+  brand?: string;
   size: OfferPower;
   qty: 1 | 2 | 3;
   units: OfferHead[];

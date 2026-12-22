@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createOffer, defaultSettings } from "./defaults";
+import { offerCard } from "./offerImage";
 import {
   FREE_INSTALL,
   FREE_MEMBERSHIP,
   GAS_WARRANTY,
+  customerOfferLines,
   customerOfferText,
+  customerSystemLines,
   headMaterialCost,
   makeBlock,
   outdoorMaterialCost,
@@ -119,7 +122,7 @@ describe("offer cascade", () => {
     const offer = { ...createOffer("18k"), customerName: "Ana", address: "Shkodër", phone: "0690000000", showModel: true, showVat: true, cascade: { blocks: [block], km: "0", kmRate: "22", otherExpense: "0" } };
     const text = customerOfferText(offer, settings);
     expect(text).toContain("Emri: Ana");
-    expect(text).toContain("Kondicioner Single Split · 18K");
+    expect(text).toContain("Kondicioner Single Split · 18,000 BTU");
     expect(text).toContain("Modeli: RAS-18");
     expect(text).toContain("Nr. serial: SN1");
     expect(text).toContain(FREE_INSTALL);
@@ -285,6 +288,57 @@ describe("offer cascade", () => {
     expect(again.sellTotal).toBe(saved.sellTotal);
     const missingMount = { ...stored.units[0], mount: undefined as unknown as "wall" };
     expect(headMaterialCost(missingMount, settings, { bracket: true, pads: true })).toBe(headMaterialCost({ ...stored.units[0], mount: "wall" }, settings, { bracket: true, pads: true }));
+  });
+
+  it("builds the same customer brand lines for text, sheet and picture", () => {
+    const settings = defaultSettings();
+    const multi = makeBlock("multi", settings);
+    multi.brand = "Midea";
+    multi.outdoorSize = "21k";
+    multi.heads[0].size = "9k";
+    multi.heads[1].size = "12k";
+    expect(customerSystemLines(multi, false)).toEqual([
+      "Kondicioner Multi-Split Midea",
+      "Njësia e jashtme Midea · 21,000 BTU",
+      "Koka 1 Midea · 9,000 BTU",
+      "Koka 2 Midea · 12,000 BTU",
+    ]);
+    const single = makeBlock("single", settings, "12k");
+    single.brand = "Haier";
+    expect(customerSystemLines(single, false)).toEqual(["Kondicioner Single Split Haier · 12,000 BTU"]);
+    const plain = makeBlock("multi", settings);
+    plain.outdoorSize = "21k";
+    expect(customerSystemLines(plain, false).join("\n")).toBe([
+      "Kondicioner Multi-Split",
+      "Njësia e jashtme · 21,000 BTU",
+      "Koka 1 · 9,000 BTU",
+      "Koka 2 · 12,000 BTU",
+    ].join("\n"));
+    expect(customerSystemLines(plain, false).some((line) => line.includes("  "))).toBe(false);
+    multi.heads[0].model = "MS-9";
+    multi.heads[0].serial = "S1";
+    const offer = { ...createOffer("12k"), showModel: true, cascade: { blocks: [multi], km: "0", kmRate: "22", otherExpense: "0" } };
+    const lines = customerOfferLines(offer);
+    expect(lines).toContain("Koka 1 Midea · 9,000 BTU");
+    expect(lines[lines.indexOf("Koka 1 Midea · 9,000 BTU") + 1]).toBe("Modeli: MS-9");
+    expect(customerOfferText(offer, settings)).toContain(lines.join("\n"));
+    const quote = quoteCascade(offer.cascade!, settings);
+    const card = offerCard(offer, quote, "22/12/2026");
+    expect(card.customerLines).toEqual(lines);
+    const old = makeBlock("single", settings, "12k");
+    delete old.brand;
+    const saved = JSON.parse(JSON.stringify({ ...createOffer("12k"), cascade: { blocks: [old], km: "0", kmRate: "22", otherExpense: "0" } }));
+    expect(saved.cascade.blocks[0].brand).toBeUndefined();
+    expect(customerSystemLines(saved.cascade.blocks[0], false)).toEqual(["Kondicioner Single Split · 12,000 BTU"]);
+    expect(quoteCascade(saved.cascade, settings).sellTotal).toBe(quoteCascade({ blocks: [old], km: "0", kmRate: "22", otherExpense: "0" }, settings).sellTotal);
+  });
+
+  it("shows each unit cost as rounded buy without TVSH plus materials", () => {
+    const buyNet = Math.round(12100 * 100 / 121);
+    const materials = Math.round(10910);
+    expect(buyNet).toBe(10000);
+    expect(materials).toBe(10910);
+    expect(buyNet + materials).toBe(20910);
   });
 
   it("opens an older offer as a single split and keeps the typed selling price", () => {

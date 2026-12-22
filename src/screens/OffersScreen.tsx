@@ -33,6 +33,11 @@ import {
 function all(value: number): string {
   return `${Math.round(value).toLocaleString("en-US")} ALL`;
 }
+function unitCostTitle(title: string): string {
+  if (title.startsWith("Koka ")) return title.replace("Koka ", "Kosto e kokës ");
+  if (title.startsWith("Njësia e jashtme")) return title.replace("Njësia e jashtme", "Kosto e njësisë së jashtme");
+  return title.replace("Njësia ", "Kosto e njësisë ");
+}
 import type {
   Offer,
   OfferBlock,
@@ -232,9 +237,17 @@ function CascadeEditor({
       <section className="card stack" data-testid="price-summary">
         <h2>Përmbledhja e çmimeve</h2>
         <div className="stack" data-testid="price-summary-body">
-          {quote.units.map((unit) => (
-            <p key={unit.key} className="hint">{unit.title} · Materiale: {all(unit.materials)}</p>
-          ))}
+          {quote.units.map((unit) => {
+            const buyNet = Math.round(unit.buy * 100 / 121);
+            const materials = Math.round(unit.materials);
+            return (
+              <div key={unit.key} className="stack" data-testid="unit-cost">
+                <div className="kv"><span>{unitCostTitle(unit.title)}</span><b>{all(buyNet + materials)}</b></div>
+                <div className="kv"><span>Blerja pa TVSH</span><b>{all(buyNet)}</b></div>
+                <div className="kv"><span>Materiale</span><b>{all(materials)}</b></div>
+              </div>
+            );
+          })}
           {quote.fuel > 0 ? <p data-testid="fuel-line">Karburant: {all(quote.fuel)}</p> : null}
           <div className="kv"><span>Blerje pajisjesh pa TVSH</span><b data-testid="buy-total">{all(quote.equipmentBuyNet)}</b></div>
           <div className="kv"><span>Materiale</span><b data-testid="materials-total">{all(quote.materialsTotal)}</b></div>
@@ -312,14 +325,7 @@ function CustomerSheet({ card }: { card: ReturnType<typeof offerCard> }) {
       <p><b>Emri:</b> {card.name}</p>
       <p><b>Adresa:</b> {card.address}</p>
       <p><b>Telefoni:</b> {card.phone}</p>
-      {card.systems.map((line) => <p key={line}><b>{line}</b></p>)}
-      {card.showModel ? card.units.filter((unit) => unit.model.trim() || unit.serial.trim()).map((unit) => (
-        <div key={unit.title + unit.model + unit.serial}>
-          <p>{unit.title}</p>
-          {unit.model.trim() ? <p>Modeli: {unit.model.trim()}</p> : null}
-          {unit.serial.trim() ? <p>Nr. serial: {unit.serial.trim()}</p> : null}
-        </div>
-      )) : null}
+      {card.customerLines.map((line, index) => <p key={`${index}-${line}`}><b>{line}</b></p>)}
       <p>{FREE_INSTALL}</p>
       <p>{GAS_WARRANTY}</p>
       <p>{FREE_MEMBERSHIP}</p>
@@ -357,9 +363,17 @@ function BlockCard({
         {onRemove ? <button type="button" className="btn" onClick={onRemove}>Hiq</button> : null}
       </div>
       <div className="offer-pills">
-        <button type="button" className={`chip${block.kind === "single" ? " on" : ""}`} onClick={() => onChange({ ...makeBlock("single", settings, block.size), id: block.id })}>Single Split</button>
-        <button type="button" className={`chip${block.kind === "multi" ? " on" : ""}`} onClick={() => onChange({ ...makeBlock("multi", settings), id: block.id })}>Multi-Split</button>
+        <button type="button" className={`chip${block.kind === "single" ? " on" : ""}`} onClick={() => onChange({ ...makeBlock("single", settings, block.size), id: block.id, brand: block.brand || "" })}>Single Split</button>
+        <button type="button" className={`chip${block.kind === "multi" ? " on" : ""}`} onClick={() => onChange({ ...makeBlock("multi", settings), id: block.id, brand: block.brand || "" })}>Multi-Split</button>
       </div>
+      <Field label="Marka">
+        <div className="offer-pills">
+          {(["Midea", "Haier"] as const).map((brand) => (
+            <button key={brand} type="button" data-testid={`brand-${brand}`} className={`chip${(block.brand || "") === brand ? " on" : ""}`} onClick={() => onChange({ ...block, brand: (block.brand || "") === brand ? "" : brand })}>{brand}</button>
+          ))}
+        </div>
+        <input data-testid="brand-input" value={block.brand || ""} onChange={(event) => onChange({ ...block, brand: event.target.value })} />
+      </Field>
 
       {block.kind === "single" ? (
         <>
