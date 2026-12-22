@@ -1,12 +1,32 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { deletePhoto, getPhotos, putPhoto } from "../lib/db";
+import { includeMediaForCustomer, isVideoBlob, MEDIA_FALLBACK_NOTE, MEDIA_SHARE_HINT, mediaShareFile, prepareJobMedia } from "../lib/jobMedia";
 import { customerOfferLines, includedOfferLines, offerCopy } from "../lib/offerCascade";
 import { isFinished } from "../lib/status";
-import type { InstallJob, Offer, Settings } from "../lib/types";
+import type { InstallJob, Offer, PhotoRecord, Settings } from "../lib/types";
 import { Field } from "../ui";
-import { WorkDocument, workMailto } from "./WorkDocument";
+import { isIosDevice, WorkDocument, workGmailUrl, workMailParts } from "./WorkDocument";
 
 function all(value: number): string {
   return `${Math.round(value).toLocaleString("en-US")} ALL`;
+}
+
+function useUrl(blob: Blob | null): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!blob) return;
+    const next = URL.createObjectURL(blob);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [blob]);
+  return url;
+}
+
+function MediaThumb({ photo }: { photo: PhotoRecord }) {
+  const url = useUrl(photo.blob);
+  if (!url) return null;
+  if (isVideoBlob(photo.blob)) return <video src={url} muted playsInline />;
+  return <img src={url} alt={photo.caption || "Foto e punës"} />;
 }
 
 export function AcceptedJobScreen({
@@ -30,6 +50,8 @@ export function AcceptedJobScreen({
   const [askUndo, setAskUndo] = useState(false);
   const [askDelete, setAskDelete] = useState(false);
   const [shareNote, setShareNote] = useState("");
+  const [media, setMedia] = useState<PhotoRecord[]>([]);
+  const [mediaError, setMediaError] = useState("");
   const snapshotOffer: Offer = {
     id: offer?.id || draft.sourceOfferId || draft.id,
     customerName: draft.customerName,
@@ -48,10 +70,57 @@ export function AcceptedJobScreen({
   };
   const lines = customerOfferLines(snapshotOffer);
   const finished = draft.workFinished === true || isFinished(draft.status);
+  useEffect(() => {
+    void getPhotos(job.id).then(setMedia);
+  }, [job.id]);
   function save(next: InstallJob) {
     const stamped = { ...next, updatedAt: new Date().toISOString() };
     setDraft(stamped);
     onSave(stamped);
+  }
+  async function addMedia(files: FileList | null) {
+    if (!files?.length) return;
+    setMediaError("");
+    try {
+      const next = [...media];
+      for (const file of Array.from(files)) {
+        const photo = await prepareJobMedia(draft.id, file);
+        await putPhoto(photo);
+        next.push(photo);
+      }
+      setMedia(next);
+    } catch {
+      setMediaError("Nuk u ruajt skedari. Përdor një foto ose një video më të shkurtër.");
+    }
+  }
+  function openGmail() {
+    const ios = isIosDevice(navigator.userAgent, navigator.maxTouchPoints || 0);
+    const href = workGmailUrl(draft, settings, ios);
+    if (ios) window.location.href = href;
+    else window.open(href, "_blank", "noopener");
+  }
+  async function sendToCustomer(kind: "email" | "share") {
+    if (kind === "email" && !(draft.email || "").trim()) setShareNote("Shto emailin e klientit më sipër");
+    const attach = includeMediaForCustomer(draft) && media.length > 0;
+    if (attach) {
+      const files = media.map((photo, index) => mediaShareFile(photo, index));
+      const { subject, body } = workMailParts(draft, settings);
+      try {
+        if (navigator.canShare?.({ files })) {
+          await navigator.share({ title: subject, text: body, files });
+          setShareNote("U nda.");
+          return;
+        }
+      } catch {
+        /* fall through to the Gmail note */
+      }
+      setShareNote(MEDIA_FALLBACK_NOTE);
+      if (kind === "email") openGmail();
+      else void shareWork(draft, settings).then((note) => setShareNote(`${MEDIA_FALLBACK_NOTE} ${note}`));
+      return;
+    }
+    if (kind === "email") openGmail();
+    else void shareWork(draft, settings).then(setShareNote);
   }
   return (
     <div className="stack" data-testid="accepted-job">
@@ -89,15 +158,59 @@ export function AcceptedJobScreen({
         <Field label="Garancia e pajisjes">
           <input data-testid="unit-warranty" value={draft.unitWarranty || ""} onChange={(event) => save({ ...draft, unitWarranty: event.target.value })} />
         </Field>
+        <div className="stack" data-testid="job-media">
+          <h3>Foto dhe video të punës</h3>
+          <label className="btn">
+            Shto foto ose video
+            <input
+              type="file"
+              accept="image/*,video/*"
+              multiple
+              hidden
+              data-testid="job-media-input"
+              onChange={(event) => {
+                void addMedia(event.target.files);
+                event.target.value = "";
+              }}
+            />
+          </label>
+          {mediaError ? <p className="warn">{mediaError}</p> : null}
+          {media.length === 0 ? <p className="hint">Ende pa foto ose video.</p> : null}
+          <div className="photos">
+            {media.map((photo) => (
+              <div key={photo.id} className="shot" data-testid="job-media-item">
+                <MediaThumb photo={photo} />
+                <button
+                  type="button"
+                  className="tag"
+                  data-testid="delete-job-media"
+                  onClick={() => {
+                    void deletePhoto(photo.id);
+                    setMedia((list) => list.filter((item) => item.id !== photo.id));
+                  }}
+                >
+                  Fshi
+                </button>
+              </div>
+            ))}
+          </div>
+          <label className="check-row">
+            <input
+              data-testid="include-media-customer"
+              type="checkbox"
+              checked={draft.includeMediaForCustomer === true}
+              onChange={(event) => save({ ...draft, includeMediaForCustomer: event.target.checked })}
+            />
+            <span>Përfshi fotot dhe videot për klientin</span>
+          </label>
+          <p className="hint">{MEDIA_SHARE_HINT}</p>
+        </div>
         {!finished ? <button type="button" className="btn gold" data-testid="finish-job" onClick={() => save({ ...draft, workFinished: true, status: "done" })}>Puna përfundoi</button> : null}
         {finished ? (
           <div className="actions">
             <button type="button" className="btn" data-testid="print-work" onClick={onPrint}>Print</button>
-            <button type="button" className="btn" data-testid="share-work" onClick={() => void shareWork(draft, settings).then(setShareNote)}>Share</button>
-            <button type="button" className="btn" data-testid="email-work" onClick={() => {
-              if (!(draft.email || "").trim()) setShareNote("Shto emailin e klientit më sipër");
-              window.location.href = workMailto(draft, settings);
-            }}>Dërgo me email</button>
+            <button type="button" className="btn" data-testid="share-work" onClick={() => void sendToCustomer("share")}>Share</button>
+            <button type="button" className="btn" data-testid="email-work" onClick={() => void sendToCustomer("email")}>Dërgo me email</button>
           </div>
         ) : null}
         {!finished ? <button type="button" className="btn" data-testid="undo-accept" onClick={() => setAskUndo(true)}>Kthe në ofertë</button> : null}

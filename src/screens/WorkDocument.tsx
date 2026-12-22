@@ -93,3 +93,24 @@ export function workMailto(job: InstallJob, settings: Settings): string {
   const body = workDocumentLines(job, settings).join("\n");
   return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
+
+export function isIosDevice(userAgent = "", maxTouchPoints = 0): boolean {
+  if (/iPhone|iPad|iPod/i.test(userAgent)) return true;
+  return /Macintosh/i.test(userAgent) && maxTouchPoints > 1;
+}
+
+export function workMailParts(job: InstallJob, settings: Settings): { to: string; subject: string; body: string } {
+  const to = job.email?.trim() || "";
+  const name = (job.customerName || "").trim();
+  const subject = name ? `Fletë pune dhe garancie - L.C.P CLIMA - ${name}` : "Fletë pune dhe garancie - L.C.P CLIMA";
+  return { to, subject, body: workDocumentLines(job, settings).join("\n") };
+}
+
+/** Gmail compose URL. iOS opens the Gmail app; other devices open Gmail web. */
+export function workGmailUrl(job: InstallJob, settings: Settings, isIos: boolean): string {
+  const { to, subject, body } = workMailParts(job, settings);
+  const enc = encodeURIComponent;
+  const account = COMPANY.email || "lcpclima@gmail.com";
+  if (isIos) return `googlegmail:///co?to=${enc(to)}&subject=${enc(subject)}&body=${enc(body)}&account=${enc(account)}`;
+  return `https://mail.google.com/mail/?authuser=${enc(account)}&view=cm&fs=1&to=${enc(to)}&su=${enc(subject)}&body=${enc(body)}`;
+}

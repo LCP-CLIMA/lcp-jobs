@@ -4,4 +4,5 @@ export const COMPANY = {
   nuis: "M67103002U",
   city: "Shkodër",
   country: "Shqipëri",
+  email: "lcpclima@gmail.com",
 };

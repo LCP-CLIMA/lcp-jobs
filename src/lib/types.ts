@@ -195,6 +195,8 @@ export type InstallJob = JobBase &
   unitWarranty?: string;
   headSerials?: Record<string, string>;
   workFinished?: boolean;
+  /** When true, finished-job Share/email tries to attach this job's photos and videos. */
+  includeMediaForCustomer?: boolean;
 };
 
 export type ServiceJob = JobBase & {
