@@ -335,6 +335,9 @@ export type OfferHead = {
   /** Workmanship added to the selling total when checked. */
   laborOn?: boolean;
   laborPrice?: string;
+  /** Margin over the buying price. Amount is ALL; percent is added on top of the buy price. */
+  marginMode?: "amount" | "percent";
+  marginValue?: string;
   /** VAT-inclusive equipment buy price. */
   unitBuy?: string;
   unitPrice: string;
@@ -391,6 +394,8 @@ export type OfferBlock = {
   outdoorSerial?: string;
   outdoorLaborOn?: boolean;
   outdoorLaborPrice?: string;
+  outdoorMarginMode?: "amount" | "percent";
+  outdoorMarginValue?: string;
   /** VAT-inclusive outdoor equipment buy price. */
   outdoorBuy?: string;
   outdoorPrice: string;

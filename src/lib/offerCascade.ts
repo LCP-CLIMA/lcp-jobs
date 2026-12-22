@@ -213,6 +213,41 @@ export function withMount(head: OfferHead, mount: OfferMount, settings: Settings
   return { ...head, mount, mountPrice: keep ? head.mountPrice : mountPrice(mount, settings) };
 }
 
+export type MarginMode = "amount" | "percent";
+
+/** Selling price from a margin over the buying price. Empty buy counts as 0. */
+export function sellFromMargin(buy: string, mode: MarginMode, margin: string): string {
+  const base = num(buy);
+  const extra = num(margin);
+  if (mode === "percent") return String(Math.round(base * (1 + extra / 100)));
+  return String(Math.round(base + extra));
+}
+
+/** Margin that matches a typed selling price. Percent is blank when the buy price is 0. */
+export function marginFromSell(buy: string, sell: string, mode: MarginMode): string {
+  const base = num(buy);
+  const price = num(sell);
+  if (mode === "percent") {
+    if (base === 0) return "";
+    return String(Math.round(((price - base) / base) * 1000) / 10);
+  }
+  return String(Math.round(price - base));
+}
+
+export function applyMargin(buy: string, sell: string, mode: MarginMode | undefined, margin: string | undefined, change: "buy" | "sell" | "margin", next: string): { buy: string; sell: string; marginMode: MarginMode; marginValue: string } {
+  const marginMode = mode || "amount";
+  if (change === "margin") {
+    const marginValue = next;
+    const sellNext = marginValue.trim() === "" ? sell : sellFromMargin(buy, marginMode, marginValue);
+    return { buy, sell: sellNext, marginMode, marginValue };
+  }
+  if (change === "buy") {
+    const sellNext = (margin || "").trim() === "" ? sell : sellFromMargin(next, marginMode, margin || "");
+    return { buy: next, sell: sellNext, marginMode, marginValue: margin || "" };
+  }
+  return { buy, sell: next, marginMode, marginValue: marginFromSell(buy, next, marginMode) };
+}
+
 export function mountPrice(mount: OfferMount, settings: Settings): string {
   return (mount === "ground" ? settings.mountGround : settings.mountWall) || (mount === "ground" ? "4000" : "1500");
 }
@@ -240,9 +275,11 @@ export type CascadeQuote = {
   equipmentBuy: number;
   materialsTotal: number;
   sellTotal: number;
+  laborTotal: number;
   expenses: number;
   vatGap: number;
   profit: number;
+  profitPercent: number;
   customerVat: number;
   customerNet: number;
 };
@@ -345,6 +382,8 @@ export function quoteCascade(cascade: OfferCascade, settings: Settings): Cascade
   const sellTotal = equipmentSell + work;
   const expenses = equipmentBuy + materialsTotal;
   const gap = sellTotal - expenses;
+  const profit = gap / 1.21;
+  const netSell = sellTotal / 1.21;
   return {
     units,
     systems,
@@ -353,12 +392,23 @@ export function quoteCascade(cascade: OfferCascade, settings: Settings): Cascade
     equipmentBuy,
     materialsTotal,
     sellTotal,
+    laborTotal: work,
     expenses,
     vatGap: gap * 21 / 121,
-    profit: gap / 1.21,
+    profit,
+    profitPercent: netSell > 0 ? (profit / netSell) * 100 : 0,
     customerVat: sellTotal * 21 / 121,
-    customerNet: sellTotal / 1.21,
+    customerNet: netSell,
   };
+}
+
+/** Open an older offer in the cascading editor without dropping its saved fields. */
+export function cascadeFromLegacy(offer: Offer, settings: Settings): OfferCascade {
+  const size = offer.size === "9k" || offer.size === "12k" || offer.size === "18k" || offer.size === "24k" ? offer.size : "12k";
+  const block = makeBlock("single", settings, size);
+  const typed = offer.lines.map((line) => num(line.price) * (num(line.qty) || 1)).find((value) => value > 0);
+  if (typed) block.units[0].unitPrice = String(Math.round(typed));
+  return { ...emptyCascade(settings), blocks: [block] };
 }
 
 export function setQuoteMoney(offer: Offer, key: string, field: "buy" | "sell", price: string): Offer {

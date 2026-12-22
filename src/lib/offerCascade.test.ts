@@ -9,7 +9,10 @@ import {
   makeBlock,
   outdoorMaterialCost,
   pipesForPower,
+  cascadeFromLegacy,
+  marginFromSell,
   quoteCascade,
+  sellFromMargin,
 } from "./offerCascade";
 
 describe("offer cascade", () => {
@@ -72,8 +75,29 @@ describe("offer cascade", () => {
     expect(text).toContain("Përfshirë TVSH 21%");
     expect(text).not.toContain("Çmimi i blerjes");
     expect(text).not.toContain("Thithja");
+    expect(text).not.toContain("Suction line");
     const hidden = customerOfferText({ ...offer, showModel: false, showVat: false }, settings);
     expect(hidden).not.toContain("RAS-18");
     expect(hidden).not.toContain("TVSH");
+  });
+
+  it("fills the selling price from a margin and keeps that margin when the buy price changes", () => {
+    expect(sellFromMargin("10000", "amount", "2500")).toBe("12500");
+    expect(sellFromMargin("10000", "percent", "20")).toBe("12000");
+    expect(sellFromMargin("0", "percent", "20")).toBe("0");
+    expect(sellFromMargin("", "amount", "500")).toBe("500");
+    expect(marginFromSell("10000", "12500", "amount")).toBe("2500");
+    expect(marginFromSell("10000", "12000", "percent")).toBe("20");
+    expect(marginFromSell("0", "500", "percent")).toBe("");
+  });
+
+  it("opens an older offer as a single split and keeps the typed selling price", () => {
+    const settings = defaultSettings();
+    const legacy = { ...createOffer("18k"), customerName: "Besa", lines: [{ id: "1", name: "Kondicioner", qty: "1", price: "45000" }] };
+    const cascade = cascadeFromLegacy(legacy, settings);
+    expect(cascade.blocks[0].kind).toBe("single");
+    expect(cascade.blocks[0].size).toBe("18k");
+    expect(cascade.blocks[0].units[0].unitPrice).toBe("45000");
+    expect(legacy.customerName).toBe("Besa");
   });
 });
