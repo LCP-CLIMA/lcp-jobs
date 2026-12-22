@@ -379,11 +379,12 @@ export function quoteCascade(cascade: OfferCascade, settings: Settings): Cascade
   const equipmentSell = units.reduce((sum, unit) => sum + unit.sell, 0);
   const work = units.reduce((sum, unit) => sum + unit.labor, 0);
   const materialsTotal = units.reduce((sum, unit) => sum + unit.materials, 0) + fuel + kit;
-  const sellTotal = equipmentSell + work;
+  const sellTotal = equipmentSell;
   const expenses = equipmentBuy + materialsTotal;
-  const gap = sellTotal - expenses;
-  const profit = sellTotal === 0 ? 0 : gap / 1.21;
-  const netSell = sellTotal / 1.21;
+  const customerVat = Math.round(sellTotal * 21 / 121);
+  const vatGap = sellTotal === 0 ? 0 : Math.round((sellTotal - equipmentBuy - materialsTotal) * 21 / 121);
+  const profit = sellTotal === 0 ? 0 : sellTotal - equipmentBuy - materialsTotal - work - vatGap;
+  const netSell = sellTotal - customerVat;
   return {
     units,
     systems,
@@ -394,12 +395,27 @@ export function quoteCascade(cascade: OfferCascade, settings: Settings): Cascade
     sellTotal,
     laborTotal: work,
     expenses,
-    vatGap: sellTotal === 0 ? 0 : gap * 21 / 121,
+    vatGap,
     profit,
     profitPercent: netSell > 0 ? (profit / netSell) * 100 : 0,
-    customerVat: sellTotal * 21 / 121,
+    customerVat,
     customerNet: netSell,
   };
+}
+
+export function offerSellTotal(offer: Offer): number {
+  const cascade = offer.cascade;
+  if (!cascade) return 0;
+  let total = 0;
+  for (const block of cascade.blocks) {
+    if (block.kind === "single") {
+      for (const unit of block.units) total += num(unit.unitPrice);
+    } else {
+      total += num(block.outdoorPrice);
+      for (const head of block.heads) total += num(head.unitPrice);
+    }
+  }
+  return total;
 }
 
 /** Open an older offer in the cascading editor without dropping its saved fields. */
@@ -462,10 +478,11 @@ export function customerOfferText(offer: Offer, settings: Settings): string {
       if (unit.serial.trim()) lines.push(`Nr. serial: ${unit.serial.trim()}`);
     }
   }
-  lines.push(installLine(quote.laborTotal), GAS_WARRANTY, FREE_MEMBERSHIP, `Totali i ofertës: ${all(quote.sellTotal)}`);
+  lines.push(FREE_INSTALL, GAS_WARRANTY, FREE_MEMBERSHIP);
   if (offer.showVat) {
-    lines.push(`Pa TVSH: ${all(quote.customerNet)}`, `Përfshirë TVSH 21%: ${all(quote.customerVat)}`);
+    lines.push(`Çmimi pa TVSH: ${all(quote.customerNet)}`, `TVSH 21%: ${all(quote.customerVat)}`);
   }
+  lines.push(`Totali i ofertës: ${all(quote.sellTotal)}`);
   return lines.join("\n");
 }
 

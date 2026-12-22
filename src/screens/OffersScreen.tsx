@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { formatDate } from "../lib/format";
 import {
-  installLine,
+  FREE_INSTALL,
+  offerSellTotal,
   FREE_MEMBERSHIP,
   GAS_WARRANTY,
   LIQUID_PIPES,
@@ -65,7 +66,7 @@ export function OfferHome({
       {offers.map((offer) => (
         <button key={offer.id} type="button" className="job" onClick={() => onOpen(offer.id)}>
           <strong>{offer.customerName || "Pa emër"}</strong>
-          <span className="meta">{formatDate(offer.date)} · {offer.cascade ? offerDescription(offer) : (offer.size || "pa madhësi")}</span>
+          <span className="meta">{formatDate(offer.date)} · {offer.cascade ? `${offerDescription(offer)} · ${all(offerSellTotal(offer))}` : (offer.size || "pa madhësi")}</span>
         </button>
       ))}
       {quoteJobs.length > 0 ? <h2>Oferta në punë</h2> : null}
@@ -276,16 +277,16 @@ function CustomerSheet({ card }: { card: ReturnType<typeof offerCard> }) {
           {unit.serial.trim() ? <p>Nr. serial: {unit.serial.trim()}</p> : null}
         </div>
       )) : null}
-      <p>{installLine(card.laborTotal)}</p>
+      <p>{FREE_INSTALL}</p>
       <p>{GAS_WARRANTY}</p>
       <p>{FREE_MEMBERSHIP}</p>
-      <div className="kv total-line" data-testid="customer-total"><span>Totali i ofertës</span><b>{all(card.total)}</b></div>
       {card.showVat ? (
         <>
-          <div className="kv"><span>Pa TVSH</span><b>{all(card.net)}</b></div>
-          <div className="kv" data-testid="customer-vat"><span>Përfshirë TVSH 21%</span><b>{all(card.vat)}</b></div>
+          <div className="kv"><span>Çmimi pa TVSH</span><b>{all(card.net)}</b></div>
+          <div className="kv" data-testid="customer-vat"><span>TVSH 21%</span><b>{all(card.vat)}</b></div>
         </>
       ) : null}
+      <div className="kv total-line" data-testid="customer-total"><span>Totali i ofertës</span><b>{all(card.total)}</b></div>
       <p>L.C.P CLIMA · +355 69 852 7648 · lcpclima@gmail.com</p>
     </article>
   );

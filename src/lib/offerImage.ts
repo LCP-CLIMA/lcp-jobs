@@ -2,7 +2,7 @@ import logoUrl from "../assets/logo.jpg";
 import {
   FREE_MEMBERSHIP,
   GAS_WARRANTY,
-  installLine,
+  FREE_INSTALL,
   type CascadeQuote,
 } from "./offerCascade";
 import type { Offer } from "./types";
@@ -78,7 +78,7 @@ export async function offerPngBlob(card: OfferCard): Promise<Blob> {
   const pad = 64;
   const inner = WIDTH - pad * 2;
   ctx.font = "32px sans-serif";
-  const benefitLines = [installLine(card.laborTotal), GAS_WARRANTY, FREE_MEMBERSHIP].flatMap((line) => wrap(ctx, line, inner));
+  const benefitLines = [FREE_INSTALL, GAS_WARRANTY, FREE_MEMBERSHIP].flatMap((line) => wrap(ctx, line, inner));
   const modelLines = card.showModel
     ? card.units.flatMap((unit) => {
       const rows = [unit.title];
@@ -133,20 +133,23 @@ export async function offerPngBlob(card: OfferCard): Promise<Blob> {
     y += 42;
   }
   y += 20;
+  if (card.showVat) {
+    ctx.fillStyle = "#0a1f33";
+    ctx.font = "28px sans-serif";
+    ctx.fillText(`Çmimi pa TVSH: ${money(card.net)}`, pad, y);
+    y += 40;
+    ctx.fillText(`TVSH 21%: ${money(card.vat)}`, pad, y);
+    y += 48;
+  }
   ctx.fillStyle = "#0a1f33";
-  ctx.fillRect(pad, y, inner, card.showVat ? 168 : 88);
+  ctx.fillRect(pad, y, inner, 88);
   ctx.fillStyle = "#ffffff";
   ctx.font = "700 32px sans-serif";
   ctx.fillText("Totali i ofertës", pad + 24, y + 54);
   ctx.textAlign = "right";
   ctx.fillText(money(card.total), WIDTH - pad - 24, y + 54);
   ctx.textAlign = "left";
-  if (card.showVat) {
-    ctx.font = "26px sans-serif";
-    ctx.fillText(`Pa TVSH: ${money(card.net)}`, pad + 24, y + 102);
-    ctx.fillText(`Përfshirë TVSH 21%: ${money(card.vat)}`, pad + 24, y + 140);
-  }
-  y += card.showVat ? 210 : 130;
+  y += 130;
   ctx.fillStyle = "#4a5f75";
   ctx.font = "26px sans-serif";
   ctx.fillText("L.C.P CLIMA · +355 69 852 7648 · lcpclima@gmail.com", pad, y);
