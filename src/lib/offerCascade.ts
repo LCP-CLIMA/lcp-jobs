@@ -115,9 +115,9 @@ export function makeHead(size: OfferPower, settings: Settings, meters = "3"): Of
     suction: pipes.suction,
     suctionM: meters,
     suctionPrice: settings.pipe[pipes.suction] || "355",
-    cable3M: meters,
+    cable3M: String((num(meters) || 3) + 1),
     cable3Price: settings.cable3 || "130",
-    cable5M: meters,
+    cable5M: String((num(meters) || 3) + 1),
     cable5Price: settings.cable5 || "130",
     mount: "wall",
     mountPrice: settings.mountWall || "1500",
@@ -197,14 +197,89 @@ export function withHeadCount(block: OfferBlock, headCount: 2 | 3 | 4 | 5, setti
   return { ...block, headCount, heads };
 }
 
+function pipePrice(settings: Settings, pipe: Pipe, fallback: string): string {
+  return settings.pipe[pipe] || fallback;
+}
+
 export function applyHeadSize(head: OfferHead, size: OfferPower, settings: Settings): OfferHead {
   const pipes = pipesForPower(size);
-  const previous = pipesForPower(head.size);
-  const liquid = head.liquid !== previous.liquid ? head.liquid : pipes.liquid;
-  const suction = head.suction !== previous.suction ? head.suction : pipes.suction;
   const sell = head.unitPrice === unitSellPrice(head.size, settings) ? unitSellPrice(size, settings) : head.unitPrice;
   const buy = (head.unitBuy || "") === unitBuyPrice(head.size, settings) ? unitBuyPrice(size, settings) : (head.unitBuy || unitBuyPrice(size, settings));
-  return { ...head, size, unitPrice: sell, unitBuy: buy, liquid, suction };
+  return {
+    ...head,
+    size,
+    unitPrice: sell,
+    unitBuy: buy,
+    liquid: pipes.liquid,
+    suction: pipes.suction,
+    liquidPrice: pipePrice(settings, pipes.liquid, "255"),
+    suctionPrice: pipePrice(settings, pipes.suction, "355"),
+    pipeEdit: "",
+  };
+}
+
+function liquidForSuction(suction: Pipe): Pipe {
+  return suction === "5/8" || suction === "3/4" ? "3/8" : "1/4";
+}
+
+function suctionForLiquid(liquid: Pipe, size: string): Pipe {
+  if (liquid === "3/8") return "5/8";
+  return size === "18k" ? "1/2" : "3/8";
+}
+
+export function changePipe(head: OfferHead, side: "liquid" | "suction", pipe: Pipe, settings: Settings): OfferHead {
+  const second = Boolean(head.pipeEdit && head.pipeEdit !== side);
+  const next: OfferHead = { ...head, pipeEdit: second ? head.pipeEdit : side };
+  if (side === "suction") {
+    next.suction = pipe;
+    next.suctionPrice = pipePrice(settings, pipe, "355");
+    if (!second) {
+      next.liquid = liquidForSuction(pipe);
+      next.liquidPrice = pipePrice(settings, next.liquid, "255");
+    }
+  } else {
+    next.liquid = pipe;
+    next.liquidPrice = pipePrice(settings, pipe, "255");
+    if (!second) {
+      next.suction = suctionForLiquid(pipe, head.size);
+      next.suctionPrice = pipePrice(settings, next.suction, "355");
+    }
+  }
+  return next;
+}
+
+function linesetMeters(head: OfferHead): number {
+  return Math.max(num(head.liquidM), num(head.suctionM));
+}
+
+export function changePipeMeters(head: OfferHead, side: "liquid" | "suction", meters: string): OfferHead {
+  const previous = linesetMeters(head);
+  const otherManual = side === "liquid" ? head.suctionManual === true : head.liquidManual === true;
+  const next: OfferHead = { ...head };
+  if (side === "liquid") {
+    next.liquidM = meters;
+    next.liquidManual = otherManual;
+    if (!otherManual) next.suctionM = meters;
+  } else {
+    next.suctionM = meters;
+    next.suctionManual = otherManual;
+    if (!otherManual) next.liquidM = meters;
+  }
+  if (otherManual) {
+    if (side === "liquid") next.liquidManual = true;
+    else next.suctionManual = true;
+  }
+  const lineset = linesetMeters(next);
+  if (head.cable3Manual !== true && num(head.cable3M) === previous + 1) next.cable3M = String(lineset + 1);
+  if (head.cable5Manual !== true && num(head.cable5M) === previous + 1) next.cable5M = String(lineset + 1);
+  if (head.drainManual !== true && num(head.drainM) === previous) next.drainM = String(lineset);
+  return next;
+}
+
+export function changeFollowMeter(head: OfferHead, field: "cable3M" | "cable5M" | "drainM", meters: string): OfferHead {
+  if (field === "cable3M") return { ...head, cable3M: meters, cable3Manual: true };
+  if (field === "cable5M") return { ...head, cable5M: meters, cable5Manual: true };
+  return { ...head, drainM: meters, drainManual: true };
 }
 
 export function withMount(head: OfferHead, mount: OfferMount, settings: Settings): OfferHead {
@@ -277,6 +352,10 @@ export type CascadeQuote = {
   sellTotal: number;
   laborTotal: number;
   expenses: number;
+  equipmentBuyNet: number;
+  vatBuy: number;
+  vatSell: number;
+  vatDue: number;
   vatGap: number;
   profit: number;
   profitPercent: number;
@@ -378,31 +457,87 @@ export function quoteCascade(cascade: OfferCascade, settings: Settings): Cascade
   const equipmentBuy = units.reduce((sum, unit) => sum + unit.buy, 0);
   const equipmentSell = units.reduce((sum, unit) => sum + unit.sell, 0);
   const work = units.reduce((sum, unit) => sum + unit.labor, 0);
-  const materialsTotal = units.reduce((sum, unit) => sum + unit.materials, 0) + fuel + kit;
+  const materialsTotal = units.reduce((sum, unit) => sum + unit.materials, 0) + fuel + kit + num(cascade.otherExpense || "0");
   const sellTotal = equipmentSell;
-  // Labour is an internal cost, like materials, and stays inside the selling price.
-  // Input VAT is deducted only on units and materials, never on labour.
-  const expenses = equipmentBuy + materialsTotal + work;
+  // Unit buy and sell prices include 21% TVSH. Materials, fuel, other expenses and labour do not.
+  const vatBuy = equipmentBuy * 21 / 121;
+  const vatSell = sellTotal * 21 / 121;
+  const equipmentBuyNet = equipmentBuy - vatBuy;
+  const sellNet = sellTotal - vatSell;
+  const expenses = equipmentBuyNet + materialsTotal + work;
+  const vatDue = vatSell - vatBuy;
   const customerVat = Math.round(sellTotal * 21 / 121);
-  const vatGap = sellTotal === 0 ? 0 : Math.round((sellTotal - equipmentBuy - materialsTotal) * 21 / 121);
-  const profit = sellTotal === 0 ? 0 : sellTotal - expenses - vatGap;
-  const netSell = sellTotal - customerVat;
+  const profit = sellTotal === 0 ? 0 : sellNet - expenses;
   return {
     units,
     systems,
     fuel,
     kit,
     equipmentBuy,
+    equipmentBuyNet,
     materialsTotal,
     sellTotal,
     laborTotal: work,
     expenses,
-    vatGap,
+    vatBuy,
+    vatSell,
+    vatDue,
+    vatGap: vatDue,
     profit,
-    profitPercent: netSell > 0 ? (profit / netSell) * 100 : 0,
+    profitPercent: expenses > 0 ? (profit / expenses) * 100 : 0,
     customerVat,
-    customerNet: netSell,
+    customerNet: sellTotal - customerVat,
   };
+}
+
+function unitSlots(cascade: OfferCascade): Array<{ block: OfferBlock; kind: "units" | "heads" | "outdoor"; index: number; buy: number }> {
+  const slots: Array<{ block: OfferBlock; kind: "units" | "heads" | "outdoor"; index: number; buy: number }> = [];
+  for (const block of cascade.blocks) {
+    if (block.kind === "single") {
+      block.units.forEach((unit, index) => slots.push({ block, kind: "units", index, buy: num(unit.unitBuy || "0") }));
+    } else {
+      slots.push({ block, kind: "outdoor", index: 0, buy: num(block.outdoorBuy || "0") });
+      block.heads.forEach((head, index) => slots.push({ block, kind: "heads", index, buy: num(head.unitBuy || "0") }));
+    }
+  }
+  return slots;
+}
+
+function writeSell(slot: { block: OfferBlock; kind: "units" | "heads" | "outdoor"; index: number }, price: string) {
+  if (slot.kind === "outdoor") slot.block.outdoorPrice = price;
+  else if (slot.kind === "units") slot.block.units[slot.index].unitPrice = price;
+  else slot.block.heads[slot.index].unitPrice = price;
+}
+
+export function sellFromJobMargin(cascade: OfferCascade, settings: Settings, mode: MarginMode, margin: string): number {
+  const quote = quoteCascade(cascade, settings);
+  const extra = num(margin);
+  const sellNet = mode === "percent" ? quote.expenses * (1 + extra / 100) : quote.expenses + extra;
+  return Math.round(sellNet * 1.21);
+}
+
+export function applyJobMargin(cascade: OfferCascade, settings: Settings, mode: MarginMode, margin: string): OfferCascade {
+  const next = structuredClone(cascade);
+  const total = sellFromJobMargin(next, settings, mode, margin);
+  const slots = unitSlots(next);
+  const buySum = slots.reduce((sum, slot) => sum + slot.buy, 0);
+  const shares = slots.map((slot) => buySum === 0 ? total / Math.max(slots.length, 1) : total * slot.buy / buySum);
+  const rounded = shares.map((value) => Math.round(value));
+  if (rounded.length > 0) rounded[rounded.length - 1] += total - rounded.reduce((sum, value) => sum + value, 0);
+  slots.forEach((slot, index) => writeSell(slot, String(rounded[index] ?? 0)));
+  return { ...next, marginMode: mode, marginValue: margin, priceLock: "margin" };
+}
+
+export function syncOfferMoney(cascade: OfferCascade, settings: Settings): OfferCascade {
+  if (cascade.priceLock === "margin" && (cascade.marginValue || "").trim() !== "") {
+    return applyJobMargin(cascade, settings, cascade.marginMode || "percent", cascade.marginValue || "");
+  }
+  const quote = quoteCascade(cascade, settings);
+  const mode = cascade.marginMode || "percent";
+  const marginValue = mode === "amount"
+    ? String(Math.round(quote.profit))
+    : (quote.expenses > 0 ? String(Math.round((quote.profit / quote.expenses) * 1000) / 10) : "");
+  return { ...cascade, marginMode: mode, marginValue, priceLock: "sell" };
 }
 
 export function offerSellTotal(offer: Offer): number {

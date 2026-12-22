@@ -10,9 +10,13 @@ import {
   outdoorMaterialCost,
   pipesForPower,
   cascadeFromLegacy,
-  marginFromSell,
+  applyHeadSize,
+  applyJobMargin,
+  changePipe,
+  changePipeMeters,
+  makeHead,
   quoteCascade,
-  sellFromMargin,
+  sellFromJobMargin,
 } from "./offerCascade";
 
 describe("offer cascade", () => {
@@ -55,9 +59,11 @@ describe("offer cascade", () => {
     expect(quote.equipmentBuy).toBe(10000);
     expect(quote.customerVat).toBe(Math.round(quote.sellTotal * 21 / 121));
     expect(quote.customerNet).toBe(quote.sellTotal - quote.customerVat);
-    expect(quote.vatGap).toBe(Math.round((quote.sellTotal - quote.equipmentBuy - quote.materialsTotal) * 21 / 121));
-    expect(quote.expenses).toBe(quote.equipmentBuy + quote.materialsTotal + quote.laborTotal);
-    expect(quote.profit).toBe(quote.sellTotal - quote.expenses - quote.vatGap);
+    expect(quote.vatBuy).toBe(quote.equipmentBuy * 21 / 121);
+    expect(quote.vatSell).toBe(quote.sellTotal * 21 / 121);
+    expect(quote.vatDue).toBe(quote.vatSell - quote.vatBuy);
+    expect(quote.expenses).toBe(quote.equipmentBuyNet + quote.materialsTotal + quote.laborTotal);
+    expect(quote.profit).toBe((quote.sellTotal - quote.vatSell) - quote.expenses);
     const empty = quoteCascade({ blocks: [], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "5000" }, settings);
     expect(empty.sellTotal).toBe(0);
     expect(empty.customerVat).toBe(0);
@@ -81,24 +87,26 @@ describe("offer cascade", () => {
     const cascade = { blocks: [block], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "5000" };
     const quote = quoteCascade(cascade, settings);
     expect(quote.materialsTotal).toBe(9290);
-    expect(quote.expenses).toBe(95290);
+    expect(Math.round(quote.expenses)).toBe(82100);
     expect(quote.sellTotal).toBe(120000);
     expect(quote.customerVat).toBe(20826);
     expect(quote.customerNet).toBe(99174);
-    expect(quote.vatGap).toBe(6024);
-    expect(quote.profit).toBe(18686);
+    expect(Math.round(quote.vatBuy)).toBe(13190);
+    expect(Math.round(quote.vatSell)).toBe(20826);
+    expect(Math.round(quote.vatDue)).toBe(7636);
+    expect(Math.round(quote.profit)).toBe(17074);
+    expect(quote.profitPercent.toFixed(1)).toBe("20.8");
     const noLabour = quoteCascade({ ...cascade, blocks: [{ ...block, units: [{ ...unit, laborOn: false, laborPrice: "0" }] }] }, settings);
     expect(noLabour.sellTotal).toBe(120000);
     expect(noLabour.laborTotal).toBe(0);
-    expect(noLabour.expenses).toBe(85290);
-    expect(noLabour.vatGap).toBe(6024);
-    expect(noLabour.profit).toBe(28686);
+    expect(Math.round(noLabour.expenses)).toBe(72100);
+    expect(Math.round(noLabour.vatDue)).toBe(7636);
     const offer = { ...createOffer("12k"), cascade };
     const text = customerOfferText(offer, settings);
     expect(text).toContain(FREE_INSTALL);
     expect(text).not.toContain("10000");
     expect(text).not.toContain("Punë dore");
-    expect(text).not.toContain("95290");
+    expect(text).not.toContain("82100");
   });
 
   it("shares only the customer lines, with the free benefits and optional VAT", () => {
@@ -126,14 +134,106 @@ describe("offer cascade", () => {
     expect(hidden).not.toContain("TVSH");
   });
 
-  it("fills the selling price from a margin and keeps that margin when the buy price changes", () => {
-    expect(sellFromMargin("10000", "amount", "2500")).toBe("12500");
-    expect(sellFromMargin("10000", "percent", "20")).toBe("12000");
-    expect(sellFromMargin("0", "percent", "20")).toBe("0");
-    expect(sellFromMargin("", "amount", "500")).toBe("500");
-    expect(marginFromSell("10000", "12500", "amount")).toBe("2500");
-    expect(marginFromSell("10000", "12000", "percent")).toBe("20");
-    expect(marginFromSell("0", "500", "percent")).toBe("");
+  it("sets one job selling price from a net margin and splits it by buying price", () => {
+    const settings = defaultSettings();
+    const block = makeBlock("multi", settings);
+    block.outdoorBuy = "100000";
+    block.heads[0].unitBuy = "30000";
+    block.heads[1].unitBuy = "40000";
+    const cascade = { blocks: [block], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" };
+    const priced = applyJobMargin(cascade, settings, "percent", "20");
+    const quote = quoteCascade(priced, settings);
+    expect(quote.sellTotal).toBe(sellFromJobMargin(cascade, settings, "percent", "20"));
+    expect(Number(priced.blocks[0].outdoorPrice) + Number(priced.blocks[0].heads[0].unitPrice) + Number(priced.blocks[0].heads[1].unitPrice)).toBe(quote.sellTotal);
+    const zero = makeBlock("multi", settings);
+    zero.outdoorBuy = "0";
+    zero.heads[0].unitBuy = "0";
+    zero.heads[1].unitBuy = "0";
+    const split = applyJobMargin({ blocks: [zero], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings, "amount", "1000");
+    const splitTotal = Number(split.blocks[0].outdoorPrice) + split.blocks[0].heads.reduce((sum, head) => sum + Number(head.unitPrice), 0);
+    expect(splitTotal).toBe(sellFromJobMargin({ blocks: [zero], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings, "amount", "1000"));
+  });
+
+  it("matches the v20 TVSH and profit checks", () => {
+    const settings = defaultSettings();
+    const block = makeBlock("single", settings, "12k");
+    const unit = block.units[0];
+    unit.liquidM = "0";
+    unit.suctionM = "0";
+    unit.cable3M = "0";
+    unit.cable5M = "0";
+    unit.drainM = "0";
+    unit.laborOn = true;
+    const quoteOf = (buy: string, sell: string, materials: number, labour: string) => {
+      unit.unitBuy = buy;
+      unit.unitPrice = sell;
+      unit.laborPrice = labour;
+      const bare = quoteCascade({ blocks: [block], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings);
+      const kit = String(materials - bare.materialsTotal);
+      return quoteCascade({ blocks: [block], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: kit }, settings);
+    };
+    const a = quoteOf("140000", "200000", 20000, "10000");
+    expect(Math.round(a.equipmentBuyNet)).toBe(115702);
+    expect(Math.round(a.expenses)).toBe(145702);
+    expect(Math.round(a.vatBuy)).toBe(24298);
+    expect(Math.round(a.vatSell)).toBe(34711);
+    expect(Math.round(a.vatDue)).toBe(10413);
+    expect(Math.round(a.profit)).toBe(19587);
+    expect(a.profitPercent.toFixed(1)).toBe("13.4");
+    const marginBare = quoteCascade({ blocks: [{ ...block, units: [{ ...unit, unitBuy: "140000", unitPrice: "200000", laborOn: true, laborPrice: "10000" }] }], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings);
+    const marginCascade = { blocks: [{ ...block, units: [{ ...unit, unitBuy: "140000", laborOn: true, laborPrice: "10000" }] }], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: String(20000 - marginBare.materialsTotal) };
+    expect(Math.abs(sellFromJobMargin(marginCascade, settings, "percent", "20") - 211560)).toBeLessThanOrEqual(1);
+    expect(Math.round(quoteOf("133000", "0", 0, "0").vatBuy)).toBe(23083);
+    const multi = makeBlock("multi", settings);
+    multi.outdoorBuy = "100000";
+    multi.outdoorPrice = "110000";
+    multi.heads[0].unitBuy = "30000";
+    multi.heads[0].unitPrice = "36000";
+    multi.heads[1].unitBuy = "40000";
+    multi.heads[1].unitPrice = "45000";
+    multi.heads[0].laborOn = true;
+    multi.heads[0].laborPrice = "5000";
+    for (const head of multi.heads) {
+      head.liquidM = "0";
+      head.suctionM = "0";
+      head.cable3M = "0";
+      head.cable5M = "0";
+      head.drainM = "0";
+    }
+    multi.outdoorDrainM = "0";
+    multi.outdoorMountPrice = "0";
+    const bareMulti = quoteCascade({ blocks: [multi], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings);
+    const d = quoteCascade({ blocks: [multi], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: String(7820 - bareMulti.materialsTotal) }, settings);
+    expect(d.equipmentBuy).toBe(170000);
+    expect(d.materialsTotal).toBe(7820);
+    expect(d.laborTotal).toBe(5000);
+    expect(d.sellTotal).toBe(191000);
+    expect(Math.round(d.vatBuy)).toBe(29504);
+    expect(Math.round(d.vatSell)).toBe(33149);
+    expect(Math.round(d.vatDue)).toBe(3645);
+    expect(Math.round(d.profit)).toBe(4535);
+    expect(d.profitPercent.toFixed(1)).toBe("3.0");
+  });
+
+  it("resets pipes when the BTU changes and pairs a hand-changed pipe", () => {
+    const settings = defaultSettings();
+    const head = makeHead("12k", settings);
+    expect(head.cable3M).toBe("4");
+    expect(head.drainM).toBe("3");
+    const paired = changePipe(head, "suction", "5/8", settings);
+    expect(paired.liquid).toBe("3/8");
+    expect(paired.suctionPrice).toBe(settings.pipe["5/8"]);
+    const kept = changePipe(paired, "liquid", "1/4", settings);
+    expect(kept.liquid).toBe("1/4");
+    expect(kept.suction).toBe("5/8");
+    const resized = applyHeadSize(kept, "18k", settings);
+    expect(resized.liquid).toBe("1/4");
+    expect(resized.suction).toBe("1/2");
+    const longer = changePipeMeters(head, "suction", "5");
+    expect(longer.liquidM).toBe("5");
+    expect(longer.cable3M).toBe("6");
+    expect(longer.cable5M).toBe("6");
+    expect(longer.drainM).toBe("5");
   });
 
   it("opens an older offer as a single split and keeps the typed selling price", () => {

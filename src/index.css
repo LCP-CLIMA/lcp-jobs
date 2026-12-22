@@ -427,6 +427,7 @@ a { color: var(--blue-2); }
   .print-sheet { padding: 0; }
   .offer-screen .screen-form { display: none !important; }
   .offer-screen .customer-print { display: block !important; }
+  #lcp-version { display: none !important; }
   .money.pos { color: #157a32 !important; }
   .money.neg { color: #c42727 !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

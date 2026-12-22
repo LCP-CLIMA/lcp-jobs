@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatDate } from "../lib/format";
 import {
   FREE_INSTALL,
@@ -10,8 +10,11 @@ import {
   SINGLE_SIZES,
   SUCTION_PIPES,
   applyHeadSize,
-  applyMargin,
-  marginFromSell,
+  applyJobMargin,
+  changeFollowMeter,
+  changePipe,
+  changePipeMeters,
+  syncOfferMoney,
   cascadeFromLegacy,
   customerOfferText,
   emptyCascade,
@@ -85,17 +88,46 @@ export function OfferHost({
   settings,
   onSaved,
   onDelete,
+  onDirty,
 }: {
   initial: Offer;
   settings: Settings;
   onSaved: (offer: Offer) => void;
   onDelete: () => void;
+  onDirty?: (dirty: boolean) => void;
 }) {
   const [offer, setOffer] = useState(initial);
+  const [baseline, setBaseline] = useState(initial);
+  const dirty = JSON.stringify(offer) !== JSON.stringify(baseline);
+  useEffect(() => {
+    onDirty?.(dirty);
+    try {
+      if (dirty) localStorage.setItem("lcp-offer-draft", JSON.stringify(offer));
+      else if (localStorage.getItem("lcp-offer-draft")) {
+        const draft = JSON.parse(localStorage.getItem("lcp-offer-draft") || "null") as Offer | null;
+        if (draft?.id === offer.id) localStorage.removeItem("lcp-offer-draft");
+      }
+    } catch { /* private mode */ }
+  }, [dirty, offer, onDirty]);
+  useEffect(() => {
+    const keep = () => {
+      if (!dirty) return;
+      try { localStorage.setItem("lcp-offer-draft", JSON.stringify(offer)); } catch { /* private mode */ }
+    };
+    window.addEventListener("pagehide", keep);
+    window.addEventListener("beforeunload", keep);
+    return () => {
+      window.removeEventListener("pagehide", keep);
+      window.removeEventListener("beforeunload", keep);
+    };
+  }, [dirty, offer]);
   const save = () => {
     const next = { ...offer, updatedAt: new Date().toISOString() };
     onSaved(next);
     setOffer(next);
+    setBaseline(next);
+    try { localStorage.removeItem("lcp-offer-draft"); } catch { /* private mode */ }
+    onDirty?.(false);
   };
   const ready = offer.cascade ? offer : { ...offer, cascade: cascadeFromLegacy(offer, settings) };
   return <CascadeEditor offer={ready} settings={settings} onChange={setOffer} onSave={save} onDelete={onDelete} />;
@@ -117,10 +149,11 @@ function CascadeEditor({
   const [shareOpen, setShareOpen] = useState(false);
   const [shareNote, setShareNote] = useState("");
   const [askDelete, setAskDelete] = useState(false);
+  const [savedNote, setSavedNote] = useState("");
   const cascade = offer.cascade ?? emptyCascade(settings);
   const quote = useMemo(() => quoteCascade(cascade, settings), [cascade, settings]);
-  const setCascade = (next: OfferCascade) => onChange({ ...offer, cascade: next });
-  const setBlock = (id: string, next: OfferBlock) => setCascade({ ...cascade, blocks: cascade.blocks.map((block) => block.id === id ? next : block) });
+  const setCascade = (next: OfferCascade) => onChange({ ...offer, cascade: syncOfferMoney(next, settings) });
+  const setBlock = (id: string, next: OfferBlock, lock?: "sell") => setCascade({ ...cascade, priceLock: lock || cascade.priceLock, blocks: cascade.blocks.map((block) => block.id === id ? next : block) });
   const text = customerOfferText(offer, settings);
   const card = offerCard(offer, quote, formatDate(offer.date));
 
@@ -159,7 +192,7 @@ function CascadeEditor({
           block={block}
           settings={settings}
           btuSize={offer.btuSize || ""}
-          onChange={(next) => setBlock(block.id, next)}
+          onChange={(next, lock) => setBlock(block.id, next, lock)}
           onRemove={cascade.blocks.length > 1 ? () => setCascade({ ...cascade, blocks: cascade.blocks.filter((item) => item.id !== block.id) }) : undefined}
         />
       ))}
@@ -203,16 +236,24 @@ function CascadeEditor({
             <p key={unit.key} className="hint">{unit.title} · Materiale: {all(unit.materials)}</p>
           ))}
           {quote.fuel > 0 ? <p data-testid="fuel-line">Karburant: {all(quote.fuel)}</p> : null}
-          <div className="kv"><span>Blerje pajisjesh</span><b data-testid="buy-total">{all(quote.equipmentBuy)}</b></div>
+          <div className="kv"><span>Blerje pajisjesh pa TVSH</span><b data-testid="buy-total">{all(quote.equipmentBuyNet)}</b></div>
           <div className="kv"><span>Materiale</span><b data-testid="materials-total">{all(quote.materialsTotal)}</b></div>
           <div className="kv"><span>Punë dore / Montim</span><b data-testid="labor-total">{all(quote.laborTotal)}</b></div>
           <div className="kv"><span>Kostoja totale</span><b data-testid="cost-total">{all(quote.expenses)}</b></div>
-          <div className="kv"><span>TVSH në çmimin e klientit (21%)</span><b data-testid="customer-vat-summary">{all(quote.customerVat)}</b></div>
+          <div className="offer-pills">
+            <button type="button" className={`chip${(cascade.marginMode || "percent") === "amount" ? " on" : ""}`} data-testid="job-margin-amount" onClick={() => onChange({ ...offer, cascade: { ...cascade, marginMode: "amount", marginValue: String(Math.round(quote.profit)), priceLock: cascade.priceLock || "sell" } })}>Marzh, ALL</button>
+            <button type="button" className={`chip${(cascade.marginMode || "percent") === "percent" ? " on" : ""}`} data-testid="job-margin-percent" onClick={() => onChange({ ...offer, cascade: { ...cascade, marginMode: "percent", marginValue: quote.expenses > 0 ? String(Math.round(quote.profitPercent * 10) / 10) : "", priceLock: cascade.priceLock || "sell" } })}>Marzh %</button>
+          </div>
+          <Field label={(cascade.marginMode || "percent") === "percent" ? "Marzh %" : "Marzh, ALL"}>
+            <input data-testid="job-margin" inputMode="decimal" value={cascade.marginValue ?? (quote.expenses > 0 ? String(Math.round(quote.profitPercent * 10) / 10) : "")} onChange={(event) => onChange({ ...offer, cascade: applyJobMargin(cascade, settings, cascade.marginMode || "percent", event.target.value) })} />
+          </Field>
+          <div className="kv"><span>TVSH nga Blerja</span><b data-testid="vat-buy">{all(quote.vatBuy)}</b></div>
+          <div className="kv"><span>TVSH nga Shitja</span><b data-testid="customer-vat-summary">{all(quote.vatSell)}</b></div>
           <label className="check-row">
             <input data-testid="show-vat" type="checkbox" checked={offer.showVat === true} onChange={(event) => onChange({ ...offer, showVat: event.target.checked })} />
             <span>Shfaq TVSH klientit</span>
           </label>
-          <div className="kv"><span>TVSH pas zbritjes së blerjeve</span><b data-testid="vat-gap">{all(quote.vatGap)}</b></div>
+          <div className="kv"><span>TVSH për t'u paguar</span><b data-testid="vat-gap">{quote.vatDue < 0 ? `TVSH kredit ${all(-quote.vatDue)}` : all(quote.vatDue)}</b></div>
           <div className="kv"><span>Fitimi neto</span><b data-testid="net-profit">{all(quote.profit)} · {quote.profitPercent.toFixed(1)}%</b></div>
           <div className="kv total-line"><span>Totali i ofertës</span><b data-testid="offer-grand-total">{all(quote.sellTotal)}</b></div>
           <label className="check-row">
@@ -223,7 +264,8 @@ function CascadeEditor({
       </section>
 
       <div className="actions" data-testid="offer-actions">
-        <button type="button" className="btn gold" data-testid="save-offer" onClick={onSave}>Save</button>
+        <button type="button" className="btn gold" data-testid="save-offer" onClick={() => { onSave(); setSavedNote("Oferta u ruajt"); }}>Save</button>
+        {savedNote ? <p className="hint" data-testid="save-note">{savedNote}</p> : null}
         <button type="button" className="btn" data-testid="print-share" onClick={() => setShareOpen((open) => !open)}>Print / Share</button>
         {shareOpen ? (
           <div className="stack" data-testid="print-share-menu">
@@ -305,7 +347,7 @@ function BlockCard({
   block: OfferBlock;
   settings: Settings;
   btuSize: string;
-  onChange: (block: OfferBlock) => void;
+  onChange: (block: OfferBlock, lock?: "sell") => void;
   onRemove?: () => void;
 }) {
   return (
@@ -352,7 +394,7 @@ function BlockCard({
               variant="single"
               head={unit}
               settings={settings}
-              onChange={(head) => onChange({ ...block, units: block.units.map((item) => item.id === head.id ? head : item) })}
+              onChange={(head) => onChange({ ...block, units: block.units.map((item) => item.id === head.id ? head : item) }, head.unitPrice !== unit.unitPrice ? "sell" : undefined)}
             />
           ))}
         </>
@@ -387,10 +429,8 @@ function BlockCard({
           <PriceFields
             buy={block.outdoorBuy || ""}
             sell={block.outdoorPrice}
-            mode={block.outdoorMarginMode || "amount"}
-            margin={block.outdoorMarginValue || ""}
             testId="outdoor"
-            onChange={(next) => onChange({ ...block, outdoorBuy: next.buy, outdoorPrice: next.sell, outdoorMarginMode: next.marginMode, outdoorMarginValue: next.marginValue })}
+            onChange={(next) => onChange({ ...block, outdoorBuy: next.buy, outdoorPrice: next.sell }, next.sell !== block.outdoorPrice ? "sell" : undefined)}
           />
           <LaborRow checked={block.outdoorLaborOn === true} price={block.outdoorLaborPrice || ""} testId="outdoor-labor" onCheck={(outdoorLaborOn) => onChange({ ...block, outdoorLaborOn })} onPrice={(outdoorLaborPrice) => onChange({ ...block, outdoorLaborPrice })} />
           <MountToggle mount={block.outdoorMount} onChange={(mount) => onChange({ ...block, outdoorMount: mount, outdoorMountPrice: block.outdoorMountPrice === mountPrice(block.outdoorMount, settings) ? mountPrice(mount, settings) : block.outdoorMountPrice })} />
@@ -420,7 +460,7 @@ function BlockCard({
                 variant="indoor"
                 head={head}
                 settings={settings}
-                onChange={(next) => onChange({ ...block, heads: block.heads.map((item) => item.id === next.id ? next : item) })}
+                onChange={(next) => onChange({ ...block, heads: block.heads.map((item) => item.id === next.id ? next : item) }, next.unitPrice !== head.unitPrice ? "sell" : undefined)}
               />
             </div>
           ))}
@@ -446,18 +486,16 @@ function HeadMenu({ title, variant, head, settings, onChange }: { title: string;
           <PriceFields
             buy={head.unitBuy || ""}
             sell={head.unitPrice}
-            mode={head.marginMode || "amount"}
-            margin={head.marginValue || ""}
             testId={variant === "single" ? "unit" : "head"}
-            onChange={(next) => onChange({ ...head, unitBuy: next.buy, unitPrice: next.sell, marginMode: next.marginMode, marginValue: next.marginValue })}
+            onChange={(next) => onChange({ ...head, unitBuy: next.buy, unitPrice: next.sell })}
           />
           <LaborRow checked={head.laborOn === true} price={head.laborPrice || ""} testId={variant === "single" ? "unit-labor" : "head-labor"} onCheck={(laborOn) => onChange({ ...head, laborOn })} onPrice={(laborPrice) => onChange({ ...head, laborPrice })} />
           <h3>Tuba bakri</h3>
-          <PipeRow label="Suction line" pipes={SUCTION_PIPES} pipe={head.suction} meters={head.suctionM} onPipe={(suction) => onChange({ ...head, suction })} onMeters={(suctionM) => onChange({ ...head, suctionM })} />
-          <PipeRow label="Liquid line" pipes={LIQUID_PIPES} pipe={head.liquid} meters={head.liquidM} onPipe={(liquid) => onChange({ ...head, liquid })} onMeters={(liquidM) => onChange({ ...head, liquidM })} />
+          <PipeRow label="Suction line" pipes={SUCTION_PIPES} pipe={head.suction} meters={head.suctionM} onPipe={(suction) => onChange(changePipe(head, "suction", suction, settings))} onMeters={(suctionM) => onChange(changePipeMeters(head, "suction", suctionM))} />
+          <PipeRow label="Liquid line" pipes={LIQUID_PIPES} pipe={head.liquid} meters={head.liquidM} onPipe={(liquid) => onChange(changePipe(head, "liquid", liquid, settings))} onMeters={(liquidM) => onChange(changePipeMeters(head, "liquid", liquidM))} />
           <h3>Kabllo</h3>
-          <MeterRow label="3×2.5 mm²" value={head.cable3M} onChange={(cable3M) => onChange({ ...head, cable3M })} />
-          <MeterRow label="5×1.5 mm²" value={head.cable5M} onChange={(cable5M) => onChange({ ...head, cable5M })} />
+          <MeterRow label="3×2.5 mm²" value={head.cable3M} onChange={(cable3M) => onChange(changeFollowMeter(head, "cable3M", cable3M))} />
+          <MeterRow label="5×1.5 mm²" value={head.cable5M} onChange={(cable5M) => onChange(changeFollowMeter(head, "cable5M", cable5M))} />
           {variant === "single" ? (
             <>
               <h3>Mbajtëse</h3>
@@ -473,7 +511,7 @@ function HeadMenu({ title, variant, head, settings, onChange }: { title: string;
             </>
           )}
           <h3>Tub shkarkimi</h3>
-          <MeterRow label="Tub shkarkimi" value={head.drainM} onChange={(drainM) => onChange({ ...head, drainM })} />
+          <MeterRow label="Tub shkarkimi" value={head.drainM} onChange={(drainM) => onChange(changeFollowMeter(head, "drainM", drainM))} />
           <h3>Shtesa</h3>
           <ExtraToggle label="Gaz ftohës" unit="kg" extra={head.gas} onChange={(gas) => onChange({ ...head, gas })} />
           <ExtraToggle label="Izolim" unit="m" extra={head.insulation} onChange={(insulation) => onChange({ ...head, insulation })} />
@@ -494,28 +532,19 @@ function HeadMenu({ title, variant, head, settings, onChange }: { title: string;
   );
 }
 
-function PriceFields({ buy, sell, mode, margin, testId, onChange }: {
+function PriceFields({ buy, sell, testId, onChange }: {
   buy: string;
   sell: string;
-  mode: "amount" | "percent";
-  margin: string;
   testId: string;
-  onChange: (next: { buy: string; sell: string; marginMode: "amount" | "percent"; marginValue: string }) => void;
+  onChange: (next: { buy: string; sell: string }) => void;
 }) {
   return (
     <div className="stack price-box" data-testid={`${testId}-prices`}>
       <Field label="Çmimi i blerjes (ALL)">
-        <input data-testid={`${testId}-buy`} inputMode="decimal" value={buy} onChange={(event) => onChange(applyMargin(buy, sell, mode, margin, "buy", event.target.value))} />
-      </Field>
-      <div className="offer-pills">
-        <button type="button" className={`chip${mode === "amount" ? " on" : ""}`} data-testid={`${testId}-margin-amount`} onClick={() => onChange({ buy, sell, marginMode: "amount", marginValue: marginFromSell(buy, sell, "amount") })}>Marzh, ALL</button>
-        <button type="button" className={`chip${mode === "percent" ? " on" : ""}`} data-testid={`${testId}-margin-percent`} onClick={() => onChange({ buy, sell, marginMode: "percent", marginValue: marginFromSell(buy, sell, "percent") })}>Marzh % mbi blerjen</button>
-      </div>
-      <Field label={mode === "percent" ? "Marzh % mbi çmimin e blerjes" : "Marzh, ALL mbi çmimin e blerjes"}>
-        <input data-testid={`${testId}-margin`} inputMode="decimal" value={margin} onChange={(event) => onChange(applyMargin(buy, sell, mode, margin, "margin", event.target.value))} />
+        <input data-testid={`${testId}-buy`} inputMode="decimal" value={buy} onChange={(event) => onChange({ buy: event.target.value, sell })} />
       </Field>
       <Field label="Çmimi i shitjes (ALL)">
-        <input data-testid={`${testId}-sell`} inputMode="decimal" value={sell} onChange={(event) => onChange(applyMargin(buy, sell, mode, margin, "sell", event.target.value))} />
+        <input data-testid={`${testId}-sell`} inputMode="decimal" value={sell} onChange={(event) => onChange({ buy, sell: event.target.value })} />
       </Field>
     </div>
   );

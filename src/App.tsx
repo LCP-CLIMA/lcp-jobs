@@ -66,10 +66,20 @@ export function App() {
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [pendingNav, setPendingNav] = useState<Route | null>(null);
   const dirtyRef = useRef(false);
+  const routeRef = useRef(route);
+  routeRef.current = route;
   const onDirty = useCallback((dirty: boolean) => { dirtyRef.current = dirty; }, []);
 
   useEffect(() => {
-    const onHash = () => setRoute(parseHash(window.location.hash));
+    const onHash = () => {
+      const next = parseHash(window.location.hash);
+      if (dirtyRef.current && routeRef.current.name === "offer" && !(next.name === "offer" && next.id === routeRef.current.id)) {
+        window.location.hash = href(routeRef.current);
+        setPendingNav(next);
+        return;
+      }
+      setRoute(next);
+    };
     window.addEventListener("hashchange", onHash);
     void loadApp().then(
       async (data) => {
@@ -84,7 +94,15 @@ export function App() {
           localStorage.setItem("lcp-clear-script-url", "v12");
         } catch { /* private mode */ }
         setSettings(settings);
-        setOffers(await getOffers());
+        const storedOffers = await getOffers();
+        try {
+          const draftOffer = JSON.parse(localStorage.getItem("lcp-offer-draft") || "null") as Offer | null;
+          if (draftOffer?.id) {
+            setOffers(storedOffers.some((offer) => offer.id === draftOffer.id) ? storedOffers.map((offer) => offer.id === draftOffer.id ? draftOffer : offer) : [draftOffer, ...storedOffers]);
+          } else setOffers(storedOffers);
+        } catch {
+          setOffers(storedOffers);
+        }
         setBookings(data.bookings);
         setReady(true);
       },
@@ -101,11 +119,18 @@ export function App() {
 
   function go(next: Route) {
     const leavingJob = route.name === "job" && !(next.name === "job" && next.id === route.id);
-    if (leavingJob && dirtyRef.current) {
+    const leavingOffer = route.name === "offer" && !(next.name === "offer" && next.id === route.id);
+    if ((leavingJob || leavingOffer) && dirtyRef.current) {
       setPendingNav(next);
       return;
     }
     if (leavingJob && draft && route.name === "job" && draft.id === route.id) setDraft(null);
+    if (leavingOffer && route.name === "offer") {
+      const currentOffer = offers.find((offer) => offer.id === route.id);
+      if (currentOffer && !currentOffer.customerName && !currentOffer.phone && !currentOffer.address && !(currentOffer.cascade?.blocks.length)) {
+        setOffers((list) => list.filter((offer) => offer.id !== currentOffer.id));
+      }
+    }
     commit(next);
   }
 
@@ -189,10 +214,8 @@ export function App() {
             onOpenJob={(id) => commit({ name: "job", id })}
             onNew={() => {
               const offer = { ...createOffer(""), cascade: emptyCascade(settings) };
-              void saveOffer(offer).then(() => {
-                setOffers((list) => [offer, ...list]);
-                commit({ name: "offer", id: offer.id });
-              });
+              setOffers((list) => [offer, ...list]);
+              commit({ name: "offer", id: offer.id });
             }}
           />
         ) : null}
@@ -211,9 +234,11 @@ export function App() {
               key={route.id}
               initial={offers.find((offer) => offer.id === route.id)!}
               settings={settings}
+              onDirty={onDirty}
               onSaved={(offer) => {
                 void saveOffer(offer);
                 setOffers((list) => list.map((item) => (item.id === offer.id ? offer : item)));
+                dirtyRef.current = false;
               }}
               onDelete={() => {
                 const id = route.id;
@@ -274,10 +299,41 @@ export function App() {
       </main>
       {pendingNav ? (
         <Dialog title="Ndryshime të paruajtura" onClose={() => setPendingNav(null)}>
-          <p>Të dalësh pa i ruajtur?</p>
+          <p>{route.name === "offer" ? "Oferta ka ndryshime. Të ruhet apo të hidhet?" : "Të dalësh pa i ruajtur?"}</p>
           <div className="actions">
-            <button type="button" className="btn danger" onClick={() => { const next = pendingNav; dirtyRef.current = false; if (draft && route.name === "job" && draft.id === route.id) setDraft(null); setPendingNav(null); commit(next); }}>
-              Dil
+            {route.name === "offer" ? (
+              <button type="button" className="btn gold" data-testid="leave-save" onClick={() => {
+                const next = pendingNav;
+                let currentOffer = offers.find((offer) => offer.id === route.id);
+                try {
+                  const draftOffer = JSON.parse(localStorage.getItem("lcp-offer-draft") || "null") as Offer | null;
+                  if (draftOffer?.id === route.id) currentOffer = draftOffer;
+                  localStorage.removeItem("lcp-offer-draft");
+                } catch { /* private mode */ }
+                if (currentOffer) {
+                  void saveOffer(currentOffer);
+                  setOffers((list) => list.map((item) => item.id === currentOffer!.id ? currentOffer! : item));
+                }
+                dirtyRef.current = false;
+                setPendingNav(null);
+                commit(next);
+              }}>Ruaj</button>
+            ) : null}
+            <button type="button" className="btn danger" data-testid="leave-discard" onClick={() => {
+              const next = pendingNav;
+              dirtyRef.current = false;
+              if (draft && route.name === "job" && draft.id === route.id) setDraft(null);
+              if (route.name === "offer") {
+                const id = route.id;
+                try { localStorage.removeItem("lcp-offer-draft"); } catch { /* private mode */ }
+                void getOffers().then((stored) => {
+                  setOffers(stored.some((offer) => offer.id === id) ? stored : stored);
+                });
+              }
+              setPendingNav(null);
+              commit(next);
+            }}>
+              {route.name === "offer" ? "Hidh" : "Dil"}
             </button>
             <button type="button" className="btn" onClick={() => setPendingNav(null)}>Rri</button>
           </div>

@@ -381,6 +381,13 @@ export type OfferHead = {
   flangePrice: string;
   coupling: string;
   couplingPrice: string;
+  /** Which pipe was changed by hand first. A later change of the other pipe keeps that pair. */
+  pipeEdit?: "" | "liquid" | "suction";
+  liquidManual?: boolean;
+  suctionManual?: boolean;
+  cable3Manual?: boolean;
+  cable5Manual?: boolean;
+  drainManual?: boolean;
 };
 
 export type OfferBlock = {
@@ -418,6 +425,11 @@ export type OfferCascade = {
   /** Offer-level installation-material batches. */
   kitQty?: string;
   kitPrice?: string;
+  /** One margin for the whole offer. Percent is net profit over total cost. Amount is net profit in ALL. */
+  marginMode?: "amount" | "percent";
+  marginValue?: string;
+  /** The last typed side stays fixed when costs change. */
+  priceLock?: "margin" | "sell";
 };
 
 export type JobRecord = InstallJob | ServiceJob;
