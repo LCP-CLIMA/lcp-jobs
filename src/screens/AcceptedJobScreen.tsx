@@ -1,0 +1,117 @@
+import { useState } from "react";
+import { customerOfferLines, includedOfferLines, offerCopy } from "../lib/offerCascade";
+import { formatDate } from "../lib/format";
+import { isFinished } from "../lib/status";
+import type { InstallJob, Offer, Settings } from "../lib/types";
+import { Field } from "../ui";
+import { WorkDocument } from "./WorkDocument";
+
+function all(value: number): string {
+  return `${Math.round(value).toLocaleString("en-US")} ALL`;
+}
+
+export function AcceptedJobScreen({
+  job,
+  offer,
+  settings,
+  onSave,
+  onUndo,
+  onPrint,
+}: {
+  job: InstallJob;
+  offer?: Offer;
+  settings: Settings;
+  onSave: (job: InstallJob) => void;
+  onUndo: () => void;
+  onPrint: () => void;
+}) {
+  const [draft, setDraft] = useState(job);
+  const [askUndo, setAskUndo] = useState(false);
+  const snapshotOffer: Offer = {
+    id: offer?.id || draft.sourceOfferId || draft.id,
+    customerName: draft.customerName,
+    phone: draft.phone,
+    address: draft.address,
+    date: draft.date,
+    size: "",
+    lines: [],
+    showVat: draft.cascadeShowVat === true,
+    packageIds: [],
+    notes: "",
+    createdAt: draft.createdAt,
+    updatedAt: draft.updatedAt,
+    showModel: true,
+    cascade: draft.cascadeSnapshot,
+  };
+  const lines = customerOfferLines(snapshotOffer);
+  const finished = draft.workFinished === true || isFinished(draft.status);
+  function save(next: InstallJob) {
+    const stamped = { ...next, updatedAt: new Date().toISOString() };
+    setDraft(stamped);
+    onSave(stamped);
+  }
+  return (
+    <div className="stack" data-testid="accepted-job">
+      <section className="card stack no-print">
+        <h2>{draft.customerName || "Pa emër"}</h2>
+        <p className="hint">{draft.phone} · {draft.address}</p>
+        <p>Totali: {all(draft.cascadeSell || 0)}</p>
+        <p>Fitimi: {all(draft.cascadeProfit || 0)}</p>
+        <Field label="Data e montimit">
+          <input data-testid="install-date" type="date" value={draft.installDate || draft.date} onChange={(event) => save({ ...draft, installDate: event.target.value })} />
+        </Field>
+        <Field label="Nr. serial i njësisë së jashtme">
+          <input data-testid="outdoor-serial" value={draft.serial || ""} onChange={(event) => save({ ...draft, serial: event.target.value })} />
+        </Field>
+        {lines.filter((line) => line.startsWith("Koka ") || line.startsWith("Njësia ")).map((line) => (
+          <Field key={line} label={`Nr. serial · ${line}`}>
+            <input value={draft.headSerials?.[line] || ""} onChange={(event) => save({ ...draft, headSerials: { ...draft.headSerials, [line]: event.target.value } })} />
+          </Field>
+        ))}
+        <Field label="Numri i faturës (fature.al)">
+          <input data-testid="invoice-no" value={draft.invoiceNo || ""} onChange={(event) => save({ ...draft, invoiceNo: event.target.value })} />
+        </Field>
+        <Field label="Shënime për klientin">
+          <textarea data-testid="customer-notes" value={draft.customerNotes || ""} onChange={(event) => save({ ...draft, customerNotes: event.target.value })} />
+        </Field>
+        <Field label="Garancia">
+          <textarea value={draft.jobWarranty ?? offerCopy(settings).warranty} onChange={(event) => save({ ...draft, jobWarranty: event.target.value })} />
+        </Field>
+        <Field label="Kushti i garancisë">
+          <textarea value={draft.jobWarrantyCondition ?? offerCopy(settings).condition} onChange={(event) => save({ ...draft, jobWarrantyCondition: event.target.value })} />
+        </Field>
+        <Field label="Garancia e pajisjes">
+          <input data-testid="unit-warranty" value={draft.unitWarranty || ""} onChange={(event) => save({ ...draft, unitWarranty: event.target.value })} />
+        </Field>
+        {!finished ? <button type="button" className="btn gold" data-testid="finish-job" onClick={() => save({ ...draft, workFinished: true, status: "done" })}>Puna përfundoi</button> : null}
+        {finished ? (
+          <div className="actions">
+            <button type="button" className="btn" data-testid="print-work" onClick={onPrint}>Print</button>
+            <button type="button" className="btn" data-testid="share-work" onClick={() => void shareWork(draft, settings)}>Share</button>
+          </div>
+        ) : null}
+        {!finished ? <button type="button" className="btn" data-testid="undo-accept" onClick={() => setAskUndo(true)}>Kthe në ofertë</button> : null}
+        {askUndo ? (
+          <div className="callout">
+            <p>Të kthehet kjo punë në ofertë?</p>
+            <button type="button" className="btn danger" data-testid="confirm-undo" onClick={onUndo}>Po</button>
+          </div>
+        ) : null}
+      </section>
+      <WorkDocument job={draft} settings={settings} />
+      <p className="hint no-print">{formatDate(draft.date)}</p>
+      <p hidden>{includedOfferLines(settings).join(" ")}</p>
+    </div>
+  );
+}
+
+async function shareWork(job: InstallJob, settings: Settings) {
+  const text = [
+    "Fletë pune dhe garancie",
+    job.customerName,
+    job.invoiceNo ? `Fatura tatimore nr. ${job.invoiceNo}` : "",
+    `Totali: ${all(job.cascadeSell || 0)}`,
+    job.jobWarranty || offerCopy(settings).warranty,
+  ].filter(Boolean).join("\n");
+  if (navigator.share) await navigator.share({ title: "Fletë pune dhe garancie", text });
+}

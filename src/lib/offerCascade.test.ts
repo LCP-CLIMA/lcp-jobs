@@ -325,7 +325,7 @@ describe("offer cascade", () => {
     expect(lines[lines.indexOf("Koka 1 Midea · 9,000 BTU") + 1]).toBe("Modeli: MS-9");
     expect(customerOfferText(offer, settings)).toContain(lines.join("\n"));
     const quote = quoteCascade(offer.cascade!, settings);
-    const card = offerCard(offer, quote, "22/12/2026");
+    const card = offerCard(offer, quote, "22/12/2026", settings);
     expect(card.customerLines).toEqual(lines);
     const old = makeBlock("single", settings, "12k");
     delete old.brand;

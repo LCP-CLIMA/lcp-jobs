@@ -1,12 +1,10 @@
 import logoUrl from "../assets/logo.jpg";
 import {
-  FREE_MEMBERSHIP,
-  GAS_WARRANTY,
-  FREE_INSTALL,
   customerOfferLines,
+  includedOfferLines,
   type CascadeQuote,
 } from "./offerCascade";
-import type { Offer } from "./types";
+import type { Offer, Settings } from "./types";
 
 export type OfferCard = {
   date: string;
@@ -15,6 +13,7 @@ export type OfferCard = {
   phone: string;
   systems: string[];
   customerLines: string[];
+  includedLines: string[];
   units: { title: string; model: string; serial: string }[];
   showModel: boolean;
   showVat: boolean;
@@ -31,7 +30,7 @@ function money(value: number): string {
   return `${Math.round(value).toLocaleString("en-US")} ALL`;
 }
 
-export function offerCard(offer: Offer, quote: CascadeQuote, date: string): OfferCard {
+export function offerCard(offer: Offer, quote: CascadeQuote, date: string, settings: Settings): OfferCard {
   return {
     date,
     name: offer.customerName || "—",
@@ -39,6 +38,7 @@ export function offerCard(offer: Offer, quote: CascadeQuote, date: string): Offe
     phone: offer.phone || "—",
     systems: quote.systems,
     customerLines: customerOfferLines(offer),
+    includedLines: includedOfferLines(settings),
     units: quote.units.map((unit) => ({ title: unit.title, model: unit.model, serial: unit.serial })),
     showModel: offer.showModel === true,
     showVat: offer.showVat === true,
@@ -81,9 +81,9 @@ export async function offerPngBlob(card: OfferCard): Promise<Blob> {
   const pad = 64;
   const inner = WIDTH - pad * 2;
   ctx.font = "32px sans-serif";
-  const benefitLines = [FREE_INSTALL, GAS_WARRANTY, FREE_MEMBERSHIP].flatMap((line) => wrap(ctx, line, inner));
-  const systemLines = card.customerLines.flatMap((line) => wrap(ctx, line, inner));
-  const height = 920 + systemLines.length * 46 + benefitLines.length * 42 + (card.showVat ? 120 : 40);
+  const benefitLines = card.includedLines.flatMap((line) => wrap(ctx, line, inner - 36));
+  const systemLines = card.customerLines.flatMap((line) => wrap(ctx, line, inner - 36));
+  const height = 980 + systemLines.length * 46 + benefitLines.length * 42 + (card.showVat ? 120 : 40);
   canvas.width = WIDTH * SCALE;
   canvas.height = height * SCALE;
   ctx.scale(SCALE, SCALE);
@@ -113,13 +113,15 @@ export async function offerPngBlob(card: OfferCard): Promise<Blob> {
   y += 12;
   ctx.font = "700 34px sans-serif";
   for (const line of systemLines) {
-    ctx.fillText(line, pad, y);
+    ctx.fillText("•", pad, y);
+    ctx.fillText(line, pad + 36, y);
     y += 46;
   }
   ctx.font = "32px sans-serif";
   y += 8;
   for (const line of benefitLines) {
-    ctx.fillText(line, pad, y);
+    ctx.fillText("•", pad, y);
+    ctx.fillText(line, pad + 36, y);
     y += 42;
   }
   y += 20;

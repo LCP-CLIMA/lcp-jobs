@@ -404,6 +404,10 @@ a { color: var(--blue-2); }
 .report-text { white-space: pre-wrap; font: inherit; margin: 0; }
 
 .customer-print { display: none; }
+.offer-bullets { margin: 8px 0 12px; padding: 0; list-style: none; }
+.offer-bullets li { position: relative; padding: 4px 0 4px 22px; line-height: 1.35; }
+.offer-bullets li::before { content: "•"; position: absolute; left: 0; top: 4px; }
+.customer-print .offer-bullets { display: block; }
 .customer-print .offer-logo { margin-bottom: 28px; clip-path: inset(2px); }
 .offer-cascade { padding-bottom: 72px; }
 .offer-pills { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -425,10 +429,12 @@ a { color: var(--blue-2); }
 .sign-line { width: 220px; border-top: 1px solid #1a241c; margin: 36px 0 8px; }
 .sign em { font-family: Fraunces, Georgia, serif; font-size: 1.4rem; }
 
+.work-document { display: block; }
 @media print {
   body { background: white; }
   .app { max-width: none; }
   .no-print { display: none !important; }
+  .work-document { display: block !important; }
   .print-sheet { padding: 0; }
   .offer-screen .screen-form { display: none !important; }
   .offer-screen .customer-print { display: block !important; }

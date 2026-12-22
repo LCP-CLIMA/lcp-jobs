@@ -83,7 +83,7 @@ describe("v19 Oferta behaviour that must survive", () => {
     const offer = { ...createOffer("12k"), customerName: "Ana", address: "Shkodër", phone: "069", showModel: true, showVat: true, cascade: { blocks: [block], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "5000" } };
     const quote = quoteCascade(offer.cascade, settings);
     const text = customerOfferText(offer, settings);
-    const card = offerCard(offer, quote, "22/12/2026");
+    const card = offerCard(offer, quote, "22/12/2026", settings);
     expect(text).toContain(FREE_INSTALL);
     expect(text).toContain("Çmimi pa TVSH");
     expect(text).toContain("TVSH 21%");

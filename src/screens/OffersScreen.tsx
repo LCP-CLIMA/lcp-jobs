@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatDate } from "../lib/format";
 import {
-  FREE_INSTALL,
   offerSellTotal,
-  FREE_MEMBERSHIP,
-  GAS_WARRANTY,
   LIQUID_PIPES,
   OUTDOOR_SIZES,
   SINGLE_SIZES,
@@ -96,12 +93,16 @@ export function OfferHost({
   onSaved,
   onDelete,
   onDirty,
+  onAccept,
+  onOpenJob,
 }: {
   initial: Offer;
   settings: Settings;
   onSaved: (offer: Offer) => void;
   onDelete: () => void;
   onDirty?: (dirty: boolean) => void;
+  onAccept?: (offer: Offer) => void;
+  onOpenJob?: (id: string) => void;
 }) {
   const [offer, setOffer] = useState(initial);
   const [baseline, setBaseline] = useState(initial);
@@ -137,7 +138,7 @@ export function OfferHost({
     onDirty?.(false);
   };
   const ready = offer.cascade ? offer : { ...offer, cascade: cascadeFromLegacy(offer, settings) };
-  return <CascadeEditor offer={ready} settings={settings} onChange={setOffer} onSave={save} onDelete={onDelete} />;
+  return <CascadeEditor offer={ready} settings={settings} onChange={setOffer} onSave={save} onDelete={onDelete} onAccept={() => onAccept?.(offer)} onOpenJob={onOpenJob} dirty={dirty} />;
 }
 
 function CascadeEditor({
@@ -146,15 +147,21 @@ function CascadeEditor({
   onChange,
   onSave,
   onDelete,
+  onAccept,
+  onOpenJob,
+  dirty,
 }: {
   offer: Offer;
   settings: Settings;
   onChange: (offer: Offer) => void;
   onSave: () => void;
   onDelete: () => void;
+  onAccept?: () => void;
+  onOpenJob?: (id: string) => void;
+  dirty?: boolean;
 }) {
-  const [shareOpen, setShareOpen] = useState(false);
   const [shareNote, setShareNote] = useState("");
+  const [askAccept, setAskAccept] = useState(false);
   const [askDelete, setAskDelete] = useState(false);
   const [savedNote, setSavedNote] = useState("");
   const [desiredDraft, setDesiredDraft] = useState<string | null>(null);
@@ -163,7 +170,7 @@ function CascadeEditor({
   const setCascade = (next: OfferCascade) => onChange({ ...offer, cascade: syncOfferMoney(next, settings) });
   const setBlock = (id: string, next: OfferBlock, lock?: "sell") => setCascade({ ...cascade, priceLock: lock || cascade.priceLock, blocks: cascade.blocks.map((block) => block.id === id ? next : block) });
   const text = customerOfferText(offer, settings);
-  const card = offerCard(offer, quote, formatDate(offer.date));
+  const card = offerCard(offer, quote, formatDate(offer.date), settings);
 
   return (
     <div className="offer-screen" data-testid="offer-cascade">
@@ -297,24 +304,29 @@ function CascadeEditor({
       <div className="actions" data-testid="offer-actions">
         <button type="button" className="btn gold" data-testid="save-offer" onClick={() => { onSave(); setSavedNote("Oferta u ruajt"); }}>Save</button>
         {savedNote ? <p className="hint" data-testid="save-note">{savedNote}</p> : null}
-        <button type="button" className="btn" data-testid="print-share" onClick={() => setShareOpen((open) => !open)}>Print / Share</button>
-        {shareOpen ? (
-          <div className="stack" data-testid="print-share-menu">
-            <button type="button" className="btn" data-testid="print-offer" onClick={() => { onSave(); window.print(); }}>Print</button>
-            <button
-              type="button"
-              className="btn"
-              data-testid="share-offer"
-              onClick={() => {
-                onSave();
-                void shareOfferImage(card).then((result) => setShareNote(result === "shared" ? "Oferta u nda." : "Imazhi u shkarkua."), () => setShareNote("Ndarja u anulua."));
-              }}
-            >
-              Share
-            </button>
+        <button
+          type="button"
+          className="btn"
+          data-testid="share-offer"
+          onClick={() => {
+            onSave();
+            void shareOfferImage(card).then((result) => setShareNote(result === "shared" ? "Oferta u nda." : "Imazhi u shkarkua."), () => setShareNote("Ndarja u anulua."));
+          }}
+        >
+          Share
+        </button>
+        {shareNote ? <p className="hint">{shareNote}</p> : null}
+        {offer.acceptedJobId ? (
+          <button type="button" className="btn" data-testid="open-accepted-job" onClick={() => onOpenJob?.(offer.acceptedJobId!)}>E pranuar · Hap punën</button>
+        ) : (
+          <button type="button" className="btn gold" data-testid="accept-offer" onClick={() => setAskAccept(true)}>Pranoje</button>
+        )}
+        {askAccept ? (
+          <div className="callout">
+            <p>Të pranohet kjo ofertë dhe të hapet montimi?</p>
+            <button type="button" className="btn gold" data-testid="confirm-accept" onClick={() => { if (dirty) onSave(); onAccept?.(); setAskAccept(false); }}>Po</button>
           </div>
         ) : null}
-        {shareNote ? <p className="hint">{shareNote}</p> : null}
         <button type="button" className="btn danger" onClick={() => setAskDelete(true)}>Fshi ofertën</button>
         {askDelete ? (
           <div className="callout">
@@ -343,10 +355,10 @@ function CustomerSheet({ card }: { card: ReturnType<typeof offerCard> }) {
       <p><b>Emri:</b> {card.name}</p>
       <p><b>Adresa:</b> {card.address}</p>
       <p><b>Telefoni:</b> {card.phone}</p>
-      {card.customerLines.map((line, index) => <p key={`${index}-${line}`}><b>{line}</b></p>)}
-      <p>{FREE_INSTALL}</p>
-      <p>{GAS_WARRANTY}</p>
-      <p>{FREE_MEMBERSHIP}</p>
+      <ul className="offer-bullets">
+        {card.customerLines.map((line, index) => <li key={`${index}-${line}`}><b>{line}</b></li>)}
+        {card.includedLines.map((line, index) => <li key={`in-${index}-${line}`}>{line}</li>)}
+      </ul>
       {card.showVat ? (
         <>
           <div className="kv"><span>Çmimi pa TVSH</span><b>{all(card.net)}</b></div>

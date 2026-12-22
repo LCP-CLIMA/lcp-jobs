@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import logo from "./assets/logo.jpg";
 import { COMPANY } from "./lib/company";
-import { deleteJob, deleteOffer, getOffers, loadApp, readNow, saveOffer, saveSettings } from "./lib/db";
+import { deleteJob, deleteOffer, getOffers, loadApp, readNow, saveJob, saveOffer, saveSettings } from "./lib/db";
+import { acceptCascadeOffer, undoCascadeAccept } from "./lib/acceptOffer";
 import type { Booking, JobRecord, Offer, Settings } from "./lib/types";
 import { createInstallJob, createOffer, createServiceJob } from "./lib/defaults";
 import { emptyCascade } from "./lib/offerCascade";
@@ -15,6 +16,8 @@ import { JobHome } from "./screens/JobHome";
 import { CustomerPage } from "./screens/CustomerPage";
 import { jobCustomerView } from "./lib/customerOffer";
 import { ProfitScreen } from "./screens/ProfitScreen";
+import { AcceptedJobScreen } from "./screens/AcceptedJobScreen";
+import { WorkDocument } from "./screens/WorkDocument";
 
 const SettingsScreen = lazy(() => import("./screens/SettingsScreen").then((mod) => ({ default: mod.SettingsScreen })));
 const CalendarScreen = lazy(() => import("./screens/CalendarScreen").then((mod) => ({ default: mod.CalendarScreen })));
@@ -240,6 +243,15 @@ export function App() {
                 setOffers((list) => list.map((item) => (item.id === offer.id ? offer : item)));
                 dirtyRef.current = false;
               }}
+              onOpenJob={(id) => commit({ name: "job", id })}
+              onAccept={(offer) => {
+                const result = acceptCascadeOffer(offer, settings, jobs);
+                void saveOffer(result.offer);
+                if (result.created) void saveJob(result.job);
+                setOffers((list) => list.map((item) => item.id === result.offer.id ? result.offer : item));
+                if (result.created) setJobs((list) => [result.job, ...list]);
+                commit({ name: "job", id: result.job.id });
+              }}
               onDelete={() => {
                 const id = route.id;
                 void deleteOffer(id).then(() => {
@@ -264,7 +276,33 @@ export function App() {
             }}
           />
         ) : null}
-        {ready && settings && route.name === "job" && current ? (
+        {ready && settings && route.name === "job" && current && current.kind === "install" && current.sourceOfferId ? (
+          <AcceptedJobScreen
+            key={current.id}
+            job={current}
+            offer={offers.find((offer) => offer.id === current.sourceOfferId)}
+            settings={settings}
+            onSave={(job) => {
+              void saveJob(job);
+              setJobs((list) => list.map((item) => item.id === job.id ? job : item));
+            }}
+            onUndo={() => {
+              if (current.kind !== "install" || !undoCascadeAccept(offers.find((offer) => offer.id === current.sourceOfferId) || { id: current.sourceOfferId || "" } as Offer, current)) return;
+              const offer = offers.find((item) => item.id === current.sourceOfferId);
+              if (offer) {
+                const next = { ...offer, acceptedJobId: undefined };
+                void saveOffer(next);
+                setOffers((list) => list.map((item) => item.id === next.id ? next : item));
+              }
+              void deleteJob(current.id).then(() => {
+                setJobs((list) => list.filter((job) => job.id !== current.id));
+                commit({ name: "offer", id: current.sourceOfferId || "" });
+              });
+            }}
+            onPrint={() => commit({ name: "print", id: current.id, mode: "quote" })}
+          />
+        ) : null}
+        {ready && settings && route.name === "job" && current && !(current.kind === "install" && current.sourceOfferId) ? (
           <JobForm
             key={current.id}
             initial={current}
@@ -286,7 +324,10 @@ export function App() {
           />
         ) : null}
         {ready && route.name === "job" && !current ? <p>Kjo punë nuk është në këtë telefon.</p> : null}
-        {ready && settings && route.name === "print" && current ? (
+        {ready && settings && route.name === "print" && current && current.kind === "install" && current.sourceOfferId ? (
+          <WorkDocument job={current} settings={settings} />
+        ) : null}
+        {ready && settings && route.name === "print" && current && !(current.kind === "install" && current.sourceOfferId) ? (
           <CustomerPage
             {...jobCustomerView(current, settings)}
             customerName={current.customerName}

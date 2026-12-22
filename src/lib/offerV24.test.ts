@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { acceptCascadeOffer, findAcceptedJob } from "./acceptOffer";
+import { createOffer, defaultSettings, normalizeOffer, normalizeSettings } from "./defaults";
+import { GAS_WARRANTY, WARRANTY_CONDITION, customerOfferText, includedOfferLines, makeBlock, quoteCascade } from "./offerCascade";
+import { offerCard } from "./offerImage";
+import { jobProfit } from "./profit";
+import { workDocumentLines } from "../screens/WorkDocument";
+
+describe("v24 offer text and acceptance", () => {
+  it("sends edited customer text to the sheet lines, image card and shared text", () => {
+    const settings = { ...defaultSettings(), offerInstallText: "Montim i redaktuar", offerExtraText: "Rresht shtesë\n" };
+    const block = makeBlock("single", settings, "12k");
+    const offer = { ...createOffer("12k"), cascade: { blocks: [block], km: "0", kmRate: "22", otherExpense: "0" } };
+    const quote = quoteCascade(offer.cascade, settings);
+    const text = customerOfferText(offer, settings);
+    const card = offerCard(offer, quote, "22/12/2026", settings);
+    expect(text).toContain("Montim i redaktuar");
+    expect(text).toContain("Rresht shtesë");
+    expect(card.includedLines).toContain("Montim i redaktuar");
+    expect(includedOfferLines(settings)).toContain("Rresht shtesë");
+  });
+
+  it("keeps the maintenance condition directly under the warranty", () => {
+    const settings = { ...defaultSettings(), offerWarrantyCondition: "" };
+    const lines = includedOfferLines(settings);
+    const warrantyAt = lines.indexOf(GAS_WARRANTY);
+    expect(warrantyAt).toBeGreaterThanOrEqual(0);
+    expect(lines[warrantyAt + 1]).toBe(WARRANTY_CONDITION);
+    const hidden = includedOfferLines({ ...settings, offerWarrantyText: "" });
+    expect(hidden).not.toContain(WARRANTY_CONDITION);
+  });
+
+  it("accepts a cascade offer once and keeps the offer totals", () => {
+    const settings = defaultSettings();
+    const block = makeBlock("multi", settings);
+    block.outdoorBuy = "100000";
+    block.outdoorPrice = "110000";
+    block.heads[0].unitBuy = "30000";
+    block.heads[0].unitPrice = "36000";
+    block.heads[1].unitBuy = "40000";
+    block.heads[1].unitPrice = "45000";
+    const offer = { ...createOffer("12k"), customerName: "Ana", cascade: { blocks: [block], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" } };
+    const quote = quoteCascade(offer.cascade, settings);
+    const first = acceptCascadeOffer(offer, settings, []);
+    const second = acceptCascadeOffer(first.offer, settings, [first.job]);
+    expect(first.created).toBe(true);
+    expect(second.created).toBe(false);
+    expect(second.job.id).toBe(first.job.id);
+    expect(first.job.cascadeSell).toBe(quote.sellTotal);
+    expect(first.job.cascadeProfit).toBe(quote.profit);
+    expect(jobProfit(first.job)).toBe(quote.profit);
+    expect(findAcceptedJob(first.offer, [first.job])?.id).toBe(first.job.id);
+    const edited = { ...first.offer, customerName: "Tjetër" };
+    expect(first.job.customerName).toBe("Ana");
+    expect(edited.customerName).toBe("Tjetër");
+  });
+
+  it("loads old saved settings and offers without the new fields", () => {
+    const settings = normalizeSettings({ companyPhone: "069" });
+    expect(settings.offerInstallText).toBe("Montimi i përfshirë falas");
+    const offer = normalizeOffer({ id: "old", customerName: "Besa" });
+    expect(offer.acceptedJobId).toBeUndefined();
+    expect(offer.customerName).toBe("Besa");
+  });
+
+  it("builds a work document without cost or buying price", () => {
+    const settings = defaultSettings();
+    const block = makeBlock("single", settings, "24k");
+    const offer = { ...createOffer("24k"), customerName: "Ana", cascade: { blocks: [block], km: "0", kmRate: "22", otherExpense: "0" } };
+    const accepted = acceptCascadeOffer(offer, settings, []);
+    const lines = workDocumentLines({ ...accepted.job, workFinished: true, invoiceNo: "A-1", unitWarranty: "3 vjet" }, settings).join("\n");
+    expect(lines).toContain("Fletë pune dhe garancie");
+    expect(lines).toContain("Fatura tatimore nr. A-1");
+    expect(lines).toContain("3 vjet");
+    expect(lines).toContain(WARRANTY_CONDITION);
+    expect(lines).not.toContain("FATURË");
+    expect(lines).not.toContain(String(block.units[0].unitBuy));
+    expect(lines).not.toContain("Fitimi");
+    const long = includedOfferLines({ ...settings, offerExtraText: "Tekst i gjatë ".repeat(40) });
+    expect(long.at(-1)?.length).toBeGreaterThan(200);
+  });
+});

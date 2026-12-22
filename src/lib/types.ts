@@ -175,8 +175,25 @@ export type InstallJob = JobBase &
     serial: string;
     btu: string;
     refrigerant: string;
-    installDate: string;
-  };
+  installDate: string;
+  /** Cascade offer this installation was accepted from. */
+  sourceOfferId?: string;
+  cascadeSnapshot?: OfferCascade;
+  cascadeShowVat?: boolean;
+  cascadeShowModel?: boolean;
+  cascadeSell?: number;
+  cascadeProfit?: number;
+  cascadeCost?: number;
+  cascadeVat?: number;
+  cascadeNet?: number;
+  invoiceNo?: string;
+  customerNotes?: string;
+  jobWarranty?: string;
+  jobWarrantyCondition?: string;
+  unitWarranty?: string;
+  headSerials?: Record<string, string>;
+  workFinished?: boolean;
+};
 
 export type ServiceJob = JobBase & {
   kind: "service";
@@ -312,6 +329,8 @@ export type Offer = {
   btuSize?: "" | "9k" | "12k" | "18k" | "24k";
   /** New cascading offer. Missing on offers saved before this screen. */
   cascade?: OfferCascade;
+  /** Set when Pranoje creates the installation. */
+  acceptedJobId?: string;
 };
 
 export type OfferPower = "9k" | "12k" | "18k" | "24k";
@@ -526,6 +545,12 @@ export type Settings = {
   repairCatalog: RepairOption[];
   priceBook: BookItem[];
   calendar?: CalendarSettings;
+  /** Customer offer wording. Missing means the built-in default. */
+  offerInstallText?: string;
+  offerWarrantyText?: string;
+  offerWarrantyCondition?: string;
+  offerMembershipText?: string;
+  offerExtraText?: string;
 };
 
 export type PhotoRecord = {

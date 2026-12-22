@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { buildBackup, readBackup, shareOrDownload } from "../lib/backup";
 import { askPersist, getAllPhotos, getOffers, replaceAll, saveSettings, storageEstimate } from "../lib/db";
 import { APP_VERSION } from "../lib/version";
+import { defaultSettings } from "../lib/defaults";
 import { WEEKDAYS, calendarOf } from "../lib/calendar";
 import type { BookItem, JobRecord, Settings } from "../lib/types";
 import { Field, Section, Toggle } from "../ui";
@@ -26,6 +27,7 @@ export function SettingsScreen({
   onImported: () => void;
 }) {
   const [message, setMessage] = useState("");
+  const [askReset, setAskReset] = useState(false);
   const [pending, setPending] = useState<Awaited<ReturnType<typeof readBackup>> | null>(null);
   const [readyFile, setReadyFile] = useState<{ blob: Blob; name: string } | null>(null);
   const [storage, setStorage] = useState("");
@@ -206,6 +208,43 @@ export function SettingsScreen({
           <Num label="Amortizimi, Lek/km" value={settings.depr} onChange={(depr) => update({ depr })} />
           <Num label="Sigurimi + taksa vjetore, Lek" value={settings.insYear} onChange={(insYear) => update({ insYear })} />
           <Num label="Km në vit" value={settings.kmYear} onChange={(kmYear) => update({ kmYear })} />
+        </div>
+      </Section>
+
+      <Section title="Teksti i ofertës për klientin" caption="Këto rreshta dalin te oferta, te imazhi dhe te fleta e punës.">
+        <div className="stack" data-testid="offer-text-settings">
+          <Field label="Montimi">
+            <textarea data-testid="offer-install-text" value={settings.offerInstallText ?? ""} onChange={(event) => update({ offerInstallText: event.target.value })} />
+          </Field>
+          <Field label="Garancia 10-vjeçare">
+            <textarea data-testid="offer-warranty-text" value={settings.offerWarrantyText ?? ""} onChange={(event) => update({ offerWarrantyText: event.target.value })} />
+          </Field>
+          <Field label="Kushti i garancisë">
+            <textarea data-testid="offer-condition-text" value={settings.offerWarrantyCondition ?? ""} onChange={(event) => update({ offerWarrantyCondition: event.target.value })} />
+          </Field>
+          <Field label="Abonimi vjetor falas">
+            <textarea data-testid="offer-membership-text" value={settings.offerMembershipText ?? ""} onChange={(event) => update({ offerMembershipText: event.target.value })} />
+          </Field>
+          <Field label="Tekst shtesë">
+            <textarea data-testid="offer-extra-text" value={settings.offerExtraText ?? ""} onChange={(event) => update({ offerExtraText: event.target.value })} />
+          </Field>
+          <button type="button" className="btn" data-testid="reset-offer-text" onClick={() => setAskReset(true)}>Kthe tekstin fillestar</button>
+          {askReset ? (
+            <div className="callout">
+              <p>Të kthehet teksti fillestar i ofertës?</p>
+              <button type="button" className="btn" data-testid="confirm-reset-text" onClick={() => {
+                const fresh = defaultSettings();
+                update({
+                  offerInstallText: fresh.offerInstallText,
+                  offerWarrantyText: fresh.offerWarrantyText,
+                  offerWarrantyCondition: fresh.offerWarrantyCondition,
+                  offerMembershipText: fresh.offerMembershipText,
+                  offerExtraText: "",
+                });
+                setAskReset(false);
+              }}>Po</button>
+            </div>
+          ) : null}
         </div>
       </Section>
 

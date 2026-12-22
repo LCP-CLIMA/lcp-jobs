@@ -667,8 +667,42 @@ export const PAID_INSTALL = "Montimi i përfshirë";
 export function installLine(laborTotal: number): string {
   return laborTotal > 0 ? PAID_INSTALL : FREE_INSTALL;
 }
-export const GAS_WARRANTY = "Garanci 10-vjeçare për çdo rrjedhje gazi në të ardhmen";
+export const GAS_WARRANTY = "Garanci 10-vjeçare për rrjedhjet e gazit në lidhjet e punuara nga LCP Clima";
+export const WARRANTY_CONDITION = "Garancia 10-vjeçare vlen vetëm nëse mirëmbajtja vjetore kryhet rregullisht nga LCP Clima.";
 export const FREE_MEMBERSHIP = "1 vit abonim vjetor falas i përfshirë me blerjen: 2 vizita në vit (një para verës dhe një para dimrit); njëra nga vizitat mund të përfshijë pastrim të plotë të sistemit nëse është e nevojshme.";
+
+export type OfferCopy = {
+  install: string;
+  warranty: string;
+  condition: string;
+  membership: string;
+  extra: string[];
+};
+
+export function offerCopy(settings: Settings): OfferCopy {
+  const warranty = (settings.offerWarrantyText ?? GAS_WARRANTY).trim();
+  const condition = (settings.offerWarrantyCondition ?? "").trim() || WARRANTY_CONDITION;
+  return {
+    install: (settings.offerInstallText ?? FREE_INSTALL).trim(),
+    warranty,
+    condition: warranty ? condition : "",
+    membership: (settings.offerMembershipText ?? FREE_MEMBERSHIP).trim(),
+    extra: (settings.offerExtraText ?? "").split("\n").map((line) => line.trim()).filter(Boolean),
+  };
+}
+
+export function includedOfferLines(settings: Settings): string[] {
+  const copy = offerCopy(settings);
+  const lines: string[] = [];
+  if (copy.install) lines.push(copy.install);
+  if (copy.warranty) {
+    lines.push(copy.warranty);
+    if (copy.condition) lines.push(copy.condition);
+  }
+  if (copy.membership) lines.push(copy.membership);
+  lines.push(...copy.extra);
+  return lines;
+}
 
 export function customerOfferText(offer: Offer, settings: Settings): string {
   const cascade = offer.cascade;
@@ -682,7 +716,7 @@ export function customerOfferText(offer: Offer, settings: Settings): string {
     `Telefoni: ${offer.phone || "—"}`,
     ...customerOfferLines(offer),
   ];
-  lines.push(FREE_INSTALL, GAS_WARRANTY, FREE_MEMBERSHIP);
+  lines.push(...includedOfferLines(settings));
   if (offer.showVat) {
     lines.push(`Çmimi pa TVSH: ${all(quote.customerNet)}`, `TVSH 21%: ${all(quote.customerVat)}`);
   }

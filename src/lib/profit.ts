@@ -13,6 +13,7 @@ export type ProfitRow = {
 };
 
 export function jobProfit(job: JobRecord): number {
+  if (job.kind === "install" && job.cascadeProfit != null) return job.cascadeProfit;
   return isService(job) ? serviceCompute(job).net : compute(job).net;
 }
 
