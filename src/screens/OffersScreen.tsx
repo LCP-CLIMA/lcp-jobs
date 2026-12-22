@@ -241,10 +241,10 @@ function CascadeEditor({
             const buyNet = Math.round(unit.buy * 100 / 121);
             const materials = Math.round(unit.materials);
             return (
-              <div key={unit.key} className="stack" data-testid="unit-cost">
-                <div className="kv"><span>{unitCostTitle(unit.title)}</span><b>{all(buyNet + materials)}</b></div>
-                <div className="kv"><span>Blerja pa TVSH</span><b>{all(buyNet)}</b></div>
-                <div className="kv"><span>Materiale</span><b>{all(materials)}</b></div>
+              <div key={unit.key} className="unit-cost" data-testid="unit-cost">
+                <div className="kv unit-cost-head"><span>{unitCostTitle(unit.title)}</span><b>{all(buyNet + materials)}</b></div>
+                <div className="kv unit-cost-line"><span>Blerja pa TVSH</span><b>{all(buyNet)}</b></div>
+                <div className="kv unit-cost-line"><span>Materiale</span><b>{all(materials)}</b></div>
               </div>
             );
           })}
@@ -366,14 +366,15 @@ function BlockCard({
         <button type="button" className={`chip${block.kind === "single" ? " on" : ""}`} onClick={() => onChange({ ...makeBlock("single", settings, block.size), id: block.id, brand: block.brand || "" })}>Single Split</button>
         <button type="button" className={`chip${block.kind === "multi" ? " on" : ""}`} onClick={() => onChange({ ...makeBlock("multi", settings), id: block.id, brand: block.brand || "" })}>Multi-Split</button>
       </div>
-      <Field label="Marka">
+      <div className="field">
+        <span>Marka</span>
         <div className="offer-pills">
           {(["Midea", "Haier"] as const).map((brand) => (
-            <button key={brand} type="button" data-testid={`brand-${brand}`} className={`chip${(block.brand || "") === brand ? " on" : ""}`} onClick={() => onChange({ ...block, brand: (block.brand || "") === brand ? "" : brand })}>{brand}</button>
+            <button key={brand} type="button" data-testid={`brand-${brand}`} aria-label={brand} className={`chip${(block.brand || "") === brand ? " on" : ""}`} onClick={() => onChange({ ...block, brand: (block.brand || "") === brand ? "" : brand })}>{brand}</button>
           ))}
         </div>
-        <input data-testid="brand-input" value={block.brand || ""} onChange={(event) => onChange({ ...block, brand: event.target.value })} />
-      </Field>
+        <input data-testid="brand-input" aria-label="Marka" value={block.brand || ""} onChange={(event) => onChange({ ...block, brand: event.target.value })} />
+      </div>
 
       {block.kind === "single" ? (
         <>

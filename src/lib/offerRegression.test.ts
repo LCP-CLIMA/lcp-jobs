@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import offersSource from "../screens/OffersScreen.tsx?raw";
 import { createOffer, defaultSettings } from "./defaults";
 import {
   FREE_INSTALL,
@@ -16,6 +17,12 @@ function savedRoundTrip(offer: ReturnType<typeof createOffer>) {
 }
 
 describe("v19 Oferta behaviour that must survive", () => {
+  it("does not wrap the Marka label around the brand chips", () => {
+    expect(offersSource).not.toContain('<Field label="Marka">');
+    expect(offersSource).toContain('aria-label="Marka"');
+    expect(offersSource).toContain("aria-label={brand}");
+  });
+
   it("hands the BTU size to a new single-split offer", () => {
     const settings = defaultSettings();
     const offer = { ...createOffer("18k"), btuSize: "18k" as const, cascade: emptyCascade(settings) };
