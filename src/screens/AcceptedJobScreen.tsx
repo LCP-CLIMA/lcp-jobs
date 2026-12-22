@@ -89,6 +89,7 @@ export function AcceptedJobScreen({
         next.push(photo);
       }
       setMedia(next);
+      setShareNote("");
     } catch {
       setMediaError("Nuk u ruajt skedari. Përdor një foto ose një video më të shkurtër.");
     }
@@ -187,6 +188,7 @@ export function AcceptedJobScreen({
                   onClick={() => {
                     void deletePhoto(photo.id);
                     setMedia((list) => list.filter((item) => item.id !== photo.id));
+                    setShareNote("");
                   }}
                 >
                   Fshi
@@ -199,7 +201,10 @@ export function AcceptedJobScreen({
               data-testid="include-media-customer"
               type="checkbox"
               checked={draft.includeMediaForCustomer === true}
-              onChange={(event) => save({ ...draft, includeMediaForCustomer: event.target.checked })}
+              onChange={(event) => {
+                setShareNote("");
+                save({ ...draft, includeMediaForCustomer: event.target.checked });
+              }}
             />
             <span>Përfshi fotot dhe videot për klientin</span>
           </label>
