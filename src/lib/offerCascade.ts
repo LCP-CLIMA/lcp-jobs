@@ -575,16 +575,25 @@ export function sellFromJobMargin(cascade: OfferCascade, settings: Settings, mod
   return Math.round(sellNet * 1.21);
 }
 
-export function applyJobMargin(cascade: OfferCascade, settings: Settings, mode: MarginMode, margin: string): OfferCascade {
+export function splitSellTotal(cascade: OfferCascade, total: number): OfferCascade {
   const next = structuredClone(cascade);
-  const total = sellFromJobMargin(next, settings, mode, margin);
   const slots = unitSlots(next);
   const buySum = slots.reduce((sum, slot) => sum + slot.buy, 0);
   const shares = slots.map((slot) => buySum === 0 ? total / Math.max(slots.length, 1) : total * slot.buy / buySum);
   const rounded = shares.map((value) => Math.round(value));
   if (rounded.length > 0) rounded[rounded.length - 1] += total - rounded.reduce((sum, value) => sum + value, 0);
   slots.forEach((slot, index) => writeSell(slot, String(rounded[index] ?? 0)));
-  return { ...next, marginMode: mode, marginValue: margin, priceLock: "margin" };
+  return next;
+}
+
+export function applyJobMargin(cascade: OfferCascade, settings: Settings, mode: MarginMode, margin: string): OfferCascade {
+  const total = sellFromJobMargin(cascade, settings, mode, margin);
+  return { ...splitSellTotal(cascade, total), marginMode: mode, marginValue: margin, priceLock: "margin" };
+}
+
+/** Spread a VAT-inclusive customer total across unit selling prices. Empty input is ignored by the caller. */
+export function applyDesiredSell(cascade: OfferCascade, settings: Settings, total: number): OfferCascade {
+  return syncOfferMoney({ ...splitSellTotal(cascade, total), priceLock: "sell" }, settings);
 }
 
 export function syncOfferMoney(cascade: OfferCascade, settings: Settings): OfferCascade {

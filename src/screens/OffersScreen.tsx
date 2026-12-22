@@ -10,6 +10,7 @@ import {
   SINGLE_SIZES,
   SUCTION_PIPES,
   applyHeadSize,
+  applyDesiredSell,
   applyJobMargin,
   changeFollowMeter,
   changePipe,
@@ -155,6 +156,7 @@ function CascadeEditor({
   const [shareNote, setShareNote] = useState("");
   const [askDelete, setAskDelete] = useState(false);
   const [savedNote, setSavedNote] = useState("");
+  const [desiredDraft, setDesiredDraft] = useState<string | null>(null);
   const cascade = offer.cascade ?? emptyCascade(settings);
   const quote = useMemo(() => quoteCascade(cascade, settings), [cascade, settings]);
   const setCascade = (next: OfferCascade) => onChange({ ...offer, cascade: syncOfferMoney(next, settings) });
@@ -253,6 +255,20 @@ function CascadeEditor({
           <div className="kv"><span>Materiale</span><b data-testid="materials-total">{all(quote.materialsTotal)}</b></div>
           <div className="kv"><span>Punë dore / Montim</span><b data-testid="labor-total">{all(quote.laborTotal)}</b></div>
           <div className="kv"><span>Kostoja totale</span><b data-testid="cost-total">{all(quote.expenses)}</b></div>
+          <Field label="Çmimi i dëshiruar i shitjes (me TVSH)">
+            <input
+              data-testid="desired-sell"
+              inputMode="decimal"
+              value={desiredDraft ?? String(quote.sellTotal)}
+              onChange={(event) => {
+                const typed = event.target.value;
+                setDesiredDraft(typed);
+                if (typed.trim() === "" || !Number.isFinite(Number(typed))) return;
+                onChange({ ...offer, cascade: applyDesiredSell(cascade, settings, Number(typed)) });
+              }}
+              onBlur={() => setDesiredDraft(null)}
+            />
+          </Field>
           <div className="offer-pills">
             <button type="button" className={`chip${(cascade.marginMode || "percent") === "amount" ? " on" : ""}`} data-testid="job-margin-amount" onClick={() => onChange({ ...offer, cascade: { ...cascade, marginMode: "amount", marginValue: String(Math.round(quote.profit)), priceLock: cascade.priceLock || "sell" } })}>Marzh, ALL</button>
             <button type="button" className={`chip${(cascade.marginMode || "percent") === "percent" ? " on" : ""}`} data-testid="job-margin-percent" onClick={() => onChange({ ...offer, cascade: { ...cascade, marginMode: "percent", marginValue: quote.expenses > 0 ? String(Math.round(quote.profitPercent * 10) / 10) : "", priceLock: cascade.priceLock || "sell" } })}>Marzh %</button>

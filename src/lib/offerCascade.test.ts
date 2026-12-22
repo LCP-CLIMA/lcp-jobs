@@ -14,6 +14,7 @@ import {
   pipesForPower,
   cascadeFromLegacy,
   applyHeadSize,
+  applyDesiredSell,
   applyJobMargin,
   changePipe,
   changeFollowMeter,
@@ -339,6 +340,42 @@ describe("offer cascade", () => {
     expect(buyNet).toBe(10000);
     expect(materials).toBe(10910);
     expect(buyNet + materials).toBe(20910);
+  });
+
+  it("spreads a desired selling total exactly and leaves an opened offer unchanged", () => {
+    const settings = defaultSettings();
+    const single = makeBlock("single", settings, "12k");
+    single.units[0].unitBuy = "76000";
+    const one = applyDesiredSell({ blocks: [single], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings, 140001);
+    expect(quoteCascade(one, settings).sellTotal).toBe(140001);
+    const multi = makeBlock("multi", settings);
+    multi.outdoorBuy = "100000";
+    multi.heads[0].unitBuy = "30000";
+    multi.heads[1].unitBuy = "40000";
+    const spread = applyDesiredSell({ blocks: [multi], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings, 140001);
+    expect(quoteCascade(spread, settings).sellTotal).toBe(140001);
+    const mixedBuy = makeBlock("single", settings, "12k");
+    mixedBuy.units[0].unitBuy = "0";
+    const mixed = applyDesiredSell({ blocks: [mixedBuy, multi], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings, 140000);
+    expect(quoteCascade(mixed, settings).sellTotal).toBe(140000);
+    const owner = makeBlock("single", settings, "12k");
+    owner.units[0].unitBuy = "133000";
+    owner.units[0].laborOn = true;
+    owner.units[0].laborPrice = "11000";
+    const priced = applyDesiredSell({ blocks: [owner], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "29700" }, settings, 140000);
+    const quote = quoteCascade(priced, settings);
+    expect(quote.equipmentBuy).toBe(133000);
+    expect(quote.materialsTotal).toBe(29700);
+    expect(quote.laborTotal).toBe(11000);
+    expect(quote.sellTotal).toBe(140000);
+    expect(Math.round(quote.vatSell)).toBe(24298);
+    expect(Math.round(quote.vatDue)).toBe(1215);
+    expect(Math.round(quote.profit)).toBe(-34915);
+    expect(quote.profitPercent.toFixed(1)).toBe("-23.2");
+    const before = quoteCascade({ blocks: [single], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }, settings);
+    const opened = JSON.parse(JSON.stringify({ blocks: [single], km: "0", kmRate: "22", otherExpense: "0", kitQty: "1", kitPrice: "0" }));
+    expect(quoteCascade(opened, settings).sellTotal).toBe(before.sellTotal);
+    expect(opened.blocks[0].units[0].unitPrice).toBe(single.units[0].unitPrice);
   });
 
   it("opens an older offer as a single split and keeps the typed selling price", () => {
