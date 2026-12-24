@@ -175,8 +175,40 @@ export type InstallJob = JobBase &
     serial: string;
     btu: string;
     refrigerant: string;
-    installDate: string;
-  };
+  installDate: string;
+  /** Optional customer email copied from the accepted offer. */
+  email?: string;
+  /** Cascade offer this installation was accepted from. */
+  sourceOfferId?: string;
+  cascadeSnapshot?: OfferCascade;
+  cascadeShowVat?: boolean;
+  cascadeShowModel?: boolean;
+  cascadeSell?: number;
+  cascadeProfit?: number;
+  cascadeCost?: number;
+  cascadeVat?: number;
+  cascadeNet?: number;
+  invoiceNo?: string;
+  customerNotes?: string;
+  jobWarranty?: string;
+  jobWarrantyCondition?: string;
+  unitWarranty?: string;
+  headSerials?: Record<string, string>;
+  workFinished?: boolean;
+  /** When true, finished-job Share/email tries to attach this job's photos and videos. */
+  includeMediaForCustomer?: boolean;
+  warrantyCode?: string;
+  handoverDate?: string;
+  useType?: "Familjar" | "Biznes";
+  supplySource?: string;
+  nitrogenBar?: string;
+  nitrogenMin?: string;
+  vacuumMin?: string;
+  outletTempC?: string;
+  testOk?: boolean;
+  marketingPhotoConsent?: boolean;
+  warrantyOptionId?: string;
+};
 
 export type ServiceJob = JobBase & {
   kind: "service";
@@ -271,10 +303,14 @@ export type OfferLine = {
   price: string;
 };
 
+export type WarrantyOption = { id: string; label: string; text: string };
+
 export type Offer = {
   id: string;
   customerName: string;
   phone: string;
+  /** Optional customer email. Missing on offers saved before v24.2. */
+  email?: string;
   address: string;
   date: string;
   size: OfferSize;
@@ -306,6 +342,138 @@ export type Offer = {
    * Membership lines use the key "membership". The VAT breakdown uses "vat".
    */
   customerVisible?: Record<string, boolean>;
+  /** Customer offer includes model and serial lines when this is true. */
+  showModel?: boolean;
+  /** Size suggested by the BTU tab. The Oferta screen highlights it. */
+  btuSize?: "" | "9k" | "12k" | "18k" | "24k";
+  /** New cascading offer. Missing on offers saved before this screen. */
+  cascade?: OfferCascade;
+  /** Set when Pranoje creates the installation. */
+  acceptedJobId?: string;
+  /** Selected warranty option. Missing means Option 1. */
+  warrantyOptionId?: string;
+  /** Offer issue date YYYY-MM-DD. Missing uses `date`. */
+  offerDate?: string;
+};
+
+export type OfferPower = "9k" | "12k" | "18k" | "24k";
+export type OfferOutdoorPower = "18k" | "21k" | "24k" | "27k" | "30k" | "36k" | "42k" | "48k";
+export type OfferMount = "" | "wall" | "ground";
+export type OfferSide = "" | "left" | "right";
+
+export type OfferExtra = {
+  on: boolean;
+  qty: string;
+  price: string;
+};
+
+export type OfferHead = {
+  id: string;
+  size: OfferPower;
+  /** Model shown on the customer offer when the toggle is on. */
+  model?: string;
+  /** Serial shown on the customer offer when the toggle is on. */
+  serial?: string;
+  /** Workmanship added to the selling total when checked. */
+  laborOn?: boolean;
+  laborPrice?: string;
+  /** Margin over the buying price. Amount is ALL; percent is added on top of the buy price. */
+  marginMode?: "amount" | "percent";
+  marginValue?: string;
+  /** VAT-inclusive equipment buy price. */
+  unitBuy?: string;
+  unitPrice: string;
+  /** Indoor multi-split position. It does not add a bracket cost. */
+  position?: "high" | "low";
+  liquid: Pipe;
+  liquidM: string;
+  liquidPrice: string;
+  suction: Pipe;
+  suctionM: string;
+  suctionPrice: string;
+  cable3M: string;
+  cable3Price: string;
+  cable5M: string;
+  cable5Price: string;
+  mount: OfferMount;
+  mountPrice: string;
+  drainM: string;
+  drainPrice: string;
+  gas: OfferExtra;
+  insulation: OfferExtra;
+  breaker: OfferExtra;
+  pump: OfferExtra;
+  pads: OfferExtra;
+  materials: string;
+  nitrogen: boolean;
+  nitrogenPrice: string;
+  coverQty: string;
+  coverPrice: string;
+  /** Dalje anësore count inside the canalina list. */
+  sideQty?: string;
+  side: OfferSide;
+  sidePrice: string;
+  trunkM: string;
+  trunkPrice: string;
+  elbow45: string;
+  elbow45Price: string;
+  elbow90: string;
+  elbow90Price: string;
+  flange: string;
+  flangePrice: string;
+  coupling: string;
+  couplingPrice: string;
+  /** Which pipe was changed by hand first. A later change of the other pipe keeps that pair. */
+  pipeEdit?: "" | "liquid" | "suction";
+  liquidManual?: boolean;
+  suctionManual?: boolean;
+  cable3Manual?: boolean;
+  cable5Manual?: boolean;
+  drainManual?: boolean;
+};
+
+export type OfferBlock = {
+  id: string;
+  kind: "single" | "multi";
+  /** One brand for the whole system. Missing on offers saved before v22. */
+  brand?: string;
+  size: OfferPower;
+  qty: 1 | 2 | 3;
+  units: OfferHead[];
+  outdoorSize: OfferOutdoorPower;
+  outdoorModel?: string;
+  outdoorSerial?: string;
+  outdoorLaborOn?: boolean;
+  outdoorLaborPrice?: string;
+  outdoorMarginMode?: "amount" | "percent";
+  outdoorMarginValue?: string;
+  /** VAT-inclusive outdoor equipment buy price. */
+  outdoorBuy?: string;
+  outdoorPrice: string;
+  outdoorMount: OfferMount;
+  outdoorMountPrice: string;
+  outdoorPads: boolean;
+  outdoorPadsPrice: string;
+  outdoorBreaker: boolean;
+  outdoorBreakerPrice: string;
+  outdoorDrainM?: string;
+  headCount: 2 | 3 | 4 | 5;
+  heads: OfferHead[];
+};
+
+export type OfferCascade = {
+  blocks: OfferBlock[];
+  km: string;
+  kmRate: string;
+  otherExpense: string;
+  /** Offer-level installation-material batches. */
+  kitQty?: string;
+  kitPrice?: string;
+  /** One margin for the whole offer. Percent is net profit over total cost. Amount is net profit in ALL. */
+  marginMode?: "amount" | "percent";
+  marginValue?: string;
+  /** The last typed side stays fixed when costs change. */
+  priceLock?: "margin" | "sell";
 };
 
 export type JobRecord = InstallJob | ServiceJob;
@@ -400,6 +568,18 @@ export type Settings = {
   repairCatalog: RepairOption[];
   priceBook: BookItem[];
   calendar?: CalendarSettings;
+  /** Customer offer wording. Missing means the built-in default. */
+  offerInstallText?: string;
+  offerWarrantyText?: string;
+  offerWarrantyCondition?: string;
+  offerMembershipText?: string;
+  offerExtraText?: string;
+  /** Editable warranty choices shown on the offer. Missing uses the built-in three options. */
+  warrantyOptions?: WarrantyOption[];
+  /** Offer validity in days. Missing means 3. */
+  offerValidDays?: number;
+  /** Short customer offer warranty block. Supports {{DAYS}} and {{EXPIRY_DATE}}. */
+  offerWarrantySummary?: string;
 };
 
 export type PhotoRecord = {

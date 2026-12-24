@@ -1,6 +1,14 @@
 import { formatDate } from "../lib/format";
 import { statusLabel } from "../lib/status";
+import { offerDescription } from "../lib/offerCascade";
 import type { JobRecord, Offer } from "../lib/types";
+
+function jobSizeLabel(job: JobRecord): string {
+  if (job.kind === "install" && job.cascadeSnapshot) {
+    return offerDescription({ id: job.id, customerName: "", phone: "", address: "", date: "", size: "", lines: [], showVat: false, packageIds: [], notes: "", createdAt: "", updatedAt: "", cascade: job.cascadeSnapshot });
+  }
+  return job.money?.size || "";
+}
 
 export function JobHome({
   mode,
@@ -37,7 +45,8 @@ export function JobHome({
       {shown.map((job) => (
         <button key={job.id} type="button" className="job" onClick={() => onOpen(job.id)}>
           <strong>{job.customerName || "Pa emër"}</strong>
-          <span className="meta">{formatDate(job.date) || "Pa datë"} · {statusLabel(job.status)} · {job.kind === "service" ? "Servis" : "Montim"}{job.money?.size ? ` · ${job.money.size}` : ""}</span>
+          <span className="meta">{formatDate(job.date) || "Pa datë"} · {statusLabel(job.status)} · {job.kind === "service" ? "Servis" : "Montim"}{jobSizeLabel(job) ? ` · ${jobSizeLabel(job)}` : ""}</span>
+          {job.kind === "install" && job.warrantyCode ? <span className="meta" data-testid="certificate-badge">Certifikata gati · {job.warrantyCode}</span> : null}
         </button>
       ))}
       {mode === "offer" && offers.length > 0 ? (

@@ -182,6 +182,7 @@ export function CalendarScreen({
         {state.off ? <p className="warn" data-testid="day-off">Pushim</p> : null}
         {!state.off && cal.slots.map((slot) => {
           const taken = slotTaken(slot.start, slot.end, busy);
+          if (taken?.blocksDay) return null;
           if (taken) return <BookedCard key={slot.start} booking={taken} onEdit={() => { if (taken.source === "app" || !taken.source) { setEditingId(taken.id); setDraft(taken); } }} onOpenJob={onOpenJob} onDelete={() => void remove(taken)} onIcs={() => downloadIcs(taken)} />;
           return (
             <button key={slot.start} type="button" className="slot free" data-testid={`free-${slot.start}`} onClick={() => setDraft(blank(selected, slot.start, 150))}>
@@ -190,7 +191,7 @@ export function CalendarScreen({
             </button>
           );
         })}
-        {busy.filter((item) => item.blocksDay || !cal.slots.some((slot) => slotTaken(slot.start, slot.end, [item]))).map((item) => (
+        {busy.filter((item, index) => busy.findIndex((other) => other.id === item.id) === index && (item.blocksDay || !cal.slots.some((slot) => slotTaken(slot.start, slot.end, [item])))).map((item) => (
           <BookedCard key={item.id} booking={item} onEdit={() => { if (!item.source || item.source === "app") { setEditingId(item.id); setDraft(item); } }} onOpenJob={onOpenJob} onDelete={() => void remove(item)} onIcs={() => downloadIcs(item)} />
         ))}
         <button type="button" className="btn gold" data-testid="new-booking" onClick={() => setDraft(blank(selected, cal.slots[0]?.start || "08:30", 120))}>+ Rezervim i ri</button>

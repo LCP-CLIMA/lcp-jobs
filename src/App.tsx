@@ -2,8 +2,10 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import logo from "./assets/logo.jpg";
 import { COMPANY } from "./lib/company";
 import { deleteJob, deleteOffer, getOffers, loadApp, readNow, saveJob, saveOffer, saveSettings } from "./lib/db";
+import { acceptCascadeOffer, undoCascadeAccept } from "./lib/acceptOffer";
 import type { Booking, JobRecord, Offer, Settings } from "./lib/types";
-import { createInstallJob, createServiceJob } from "./lib/defaults";
+import { createInstallJob, createOffer, createServiceJob } from "./lib/defaults";
+import { emptyCascade } from "./lib/offerCascade";
 import { emptyMoney } from "./lib/simple";
 import type { RecommendSize } from "./lib/btu";
 import { Dialog } from "./ui";
@@ -14,10 +16,13 @@ import { JobHome } from "./screens/JobHome";
 import { CustomerPage } from "./screens/CustomerPage";
 import { jobCustomerView } from "./lib/customerOffer";
 import { ProfitScreen } from "./screens/ProfitScreen";
+import { AcceptedJobScreen } from "./screens/AcceptedJobScreen";
+import { WorkDocument } from "./screens/WorkDocument";
 
 const SettingsScreen = lazy(() => import("./screens/SettingsScreen").then((mod) => ({ default: mod.SettingsScreen })));
 const CalendarScreen = lazy(() => import("./screens/CalendarScreen").then((mod) => ({ default: mod.CalendarScreen })));
 const OfferHost = lazy(() => import("./screens/OffersScreen").then((mod) => ({ default: mod.OfferHost })));
+const OfferHome = lazy(() => import("./screens/OffersScreen").then((mod) => ({ default: mod.OfferHome })));
 
 type MainTab = "btu" | "offers" | "jobs" | "profit" | "calendar";
 type Route =
@@ -64,14 +69,27 @@ export function App() {
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [pendingNav, setPendingNav] = useState<Route | null>(null);
   const dirtyRef = useRef(false);
+  const jobsRef = useRef<JobRecord[]>([]);
+  const routeRef = useRef(route);
+  routeRef.current = route;
   const onDirty = useCallback((dirty: boolean) => { dirtyRef.current = dirty; }, []);
+  useEffect(() => { jobsRef.current = jobs; }, [jobs]);
 
   useEffect(() => {
-    const onHash = () => setRoute(parseHash(window.location.hash));
+    const onHash = () => {
+      const next = parseHash(window.location.hash);
+      if (dirtyRef.current && routeRef.current.name === "offer" && !(next.name === "offer" && next.id === routeRef.current.id)) {
+        window.location.hash = href(routeRef.current);
+        setPendingNav(next);
+        return;
+      }
+      setRoute(next);
+    };
     window.addEventListener("hashchange", onHash);
     void loadApp().then(
       async (data) => {
         setJobs(data.jobs);
+        jobsRef.current = data.jobs;
         let settings = data.settings;
         try {
           localStorage.removeItem("lcp-google-url");
@@ -82,7 +100,15 @@ export function App() {
           localStorage.setItem("lcp-clear-script-url", "v12");
         } catch { /* private mode */ }
         setSettings(settings);
-        setOffers(await getOffers());
+        const storedOffers = await getOffers();
+        try {
+          const draftOffer = JSON.parse(localStorage.getItem("lcp-offer-draft") || "null") as Offer | null;
+          if (draftOffer?.id) {
+            setOffers(storedOffers.some((offer) => offer.id === draftOffer.id) ? storedOffers.map((offer) => offer.id === draftOffer.id ? draftOffer : offer) : [draftOffer, ...storedOffers]);
+          } else setOffers(storedOffers);
+        } catch {
+          setOffers(storedOffers);
+        }
         setBookings(data.bookings);
         setReady(true);
       },
@@ -99,11 +125,18 @@ export function App() {
 
   function go(next: Route) {
     const leavingJob = route.name === "job" && !(next.name === "job" && next.id === route.id);
-    if (leavingJob && dirtyRef.current) {
+    const leavingOffer = route.name === "offer" && !(next.name === "offer" && next.id === route.id);
+    if ((leavingJob || leavingOffer) && dirtyRef.current) {
       setPendingNav(next);
       return;
     }
     if (leavingJob && draft && route.name === "job" && draft.id === route.id) setDraft(null);
+    if (leavingOffer && route.name === "offer") {
+      const currentOffer = offers.find((offer) => offer.id === route.id);
+      if (currentOffer && !currentOffer.customerName && !currentOffer.phone && !currentOffer.address && !(currentOffer.cascade?.blocks.length)) {
+        setOffers((list) => list.filter((offer) => offer.id !== currentOffer.id));
+      }
+    }
     commit(next);
   }
 
@@ -114,16 +147,10 @@ export function App() {
   async function useSize(size: RecommendSize, target: "offer" | "install") {
     if (!settings) return;
     if (target === "offer") {
-      const created = createInstallJob(settings);
-      const job: JobRecord = {
-        ...created,
-        status: "quote",
-        notes: `BTU calculator recommended ${size}.`,
-        money: { ...emptyMoney(), size },
-      };
-      await saveJob(job);
-      setJobs((list) => [job, ...list]);
-      commit({ name: "job", id: job.id });
+      const offer = { ...createOffer(size), btuSize: size, cascade: emptyCascade(settings), notes: `Nga BTU: ${size}.` };
+      await saveOffer(offer);
+      setOffers((list) => [offer, ...list]);
+      commit({ name: "offer", id: offer.id });
       return;
     }
     const created = createInstallJob(settings);
@@ -166,7 +193,7 @@ export function App() {
           <>
             <button type="button" className="icon-btn" onClick={() => go({ name: "main", tab: route.name === "offer" || route.name === "print" || current?.status === "quote" ? "offers" : "jobs" })}>Mbrapa</button>
             <img className="brand-logo small" src={logo} alt="" />
-            <h1>{route.name === "settings" ? "Cilësimet" : route.name === "print" ? "Oferta" : current?.customerName || "Puna"}</h1>
+            <h1>{route.name === "settings" ? "Cilësimet" : route.name === "print" || route.name === "offer" ? "Oferta" : current?.customerName || "Puna"}</h1>
             <span className="spacer" />
             <button type="button" className="text-btn" onClick={() => go({ name: "settings" })}>Cilësimet</button>
           </>
@@ -186,7 +213,17 @@ export function App() {
         {error ? <p>Nuk u hap ruajtja në këtë telefon.</p> : null}
         {ready && settings && route.name === "main" && route.tab === "btu" ? <BtuScreen onUse={(size, target) => void useSize(size, target)} /> : null}
         {ready && settings && route.name === "main" && route.tab === "offers" ? (
-          <JobHome mode="offer" jobs={jobs} offers={offers} onOpen={(id) => commit({ name: "job", id })} onOpenOffer={(id) => commit({ name: "offer", id })} onNew={add} />
+          <OfferHome
+            offers={offers}
+            quoteJobs={jobs.filter((job) => job.status === "quote").map((job) => ({ id: job.id, customerName: job.customerName, date: job.date, size: job.money?.size }))}
+            onOpen={(id) => commit({ name: "offer", id })}
+            onOpenJob={(id) => commit({ name: "job", id })}
+            onNew={() => {
+              const offer = { ...createOffer(""), cascade: emptyCascade(settings) };
+              setOffers((list) => [offer, ...list]);
+              commit({ name: "offer", id: offer.id });
+            }}
+          />
         ) : null}
         {ready && settings && route.name === "main" && route.tab === "jobs" ? (
           <JobHome mode="work" jobs={jobs} offers={[]} onOpen={(id) => commit({ name: "job", id })} onOpenOffer={() => undefined} onNew={add} />
@@ -203,9 +240,26 @@ export function App() {
               key={route.id}
               initial={offers.find((offer) => offer.id === route.id)!}
               settings={settings}
+              onDirty={onDirty}
               onSaved={(offer) => {
                 void saveOffer(offer);
                 setOffers((list) => list.map((item) => (item.id === offer.id ? offer : item)));
+                dirtyRef.current = false;
+              }}
+              onOpenJob={(id) => commit({ name: "job", id })}
+              onAccept={(offer) => {
+                const result = acceptCascadeOffer(offer, settings, jobsRef.current);
+                void saveOffer(result.offer);
+                if (result.created) void saveJob(result.job);
+                setOffers((list) => list.map((item) => item.id === result.offer.id ? result.offer : item));
+                setJobs((list) => {
+                  const next = list.some((item) => item.id === result.job.id || (item.kind === "install" && item.sourceOfferId === offer.id))
+                    ? list.map((item) => item.id === result.job.id || (item.kind === "install" && item.sourceOfferId === offer.id) ? result.job : item)
+                    : [result.job, ...list];
+                  jobsRef.current = next;
+                  return next;
+                });
+                commit({ name: "job", id: result.job.id });
               }}
               onDelete={() => {
                 const id = route.id;
@@ -225,13 +279,59 @@ export function App() {
             onImported={() => {
               void readNow().then((data) => {
                 setJobs(data.jobs);
+                jobsRef.current = data.jobs;
                 setSettings(data.settings);
+                setOffers(data.offers);
+                setBookings(data.bookings);
                 go({ name: "main", tab: "jobs" });
               });
             }}
           />
         ) : null}
-        {ready && settings && route.name === "job" && current ? (
+        {ready && settings && route.name === "job" && current && current.kind === "install" && current.sourceOfferId ? (
+          <AcceptedJobScreen
+            key={current.id}
+            job={current}
+            offer={offers.find((offer) => offer.id === current.sourceOfferId)}
+            settings={settings}
+            jobs={jobs}
+            onSave={(job) => {
+              void saveJob(job);
+              setJobs((list) => {
+                const next = list.map((item) => item.id === job.id ? job : item);
+                jobsRef.current = next;
+                return next;
+              });
+            }}
+            onUndo={() => {
+              if (current.kind !== "install" || !undoCascadeAccept(offers.find((offer) => offer.id === current.sourceOfferId) || { id: current.sourceOfferId || "" } as Offer, current)) return;
+              const offer = offers.find((item) => item.id === current.sourceOfferId);
+              if (offer) {
+                const next = { ...offer, acceptedJobId: undefined };
+                void saveOffer(next);
+                setOffers((list) => list.map((item) => item.id === next.id ? next : item));
+              }
+              void deleteJob(current.id).then(() => {
+                setJobs((list) => list.filter((job) => job.id !== current.id));
+                commit({ name: "offer", id: current.sourceOfferId || "" });
+              });
+            }}
+            onDelete={() => {
+              const offer = offers.find((item) => item.id === current.sourceOfferId);
+              if (offer) {
+                const next = { ...offer, acceptedJobId: undefined };
+                void saveOffer(next);
+                setOffers((list) => list.map((item) => item.id === next.id ? next : item));
+              }
+              void deleteJob(current.id).then(() => {
+                setJobs((list) => list.filter((job) => job.id !== current.id));
+                commit({ name: "main", tab: "jobs" });
+              });
+            }}
+            onPrint={() => commit({ name: "print", id: current.id, mode: "quote" })}
+          />
+        ) : null}
+        {ready && settings && route.name === "job" && current && !(current.kind === "install" && current.sourceOfferId) ? (
           <JobForm
             key={current.id}
             initial={current}
@@ -253,7 +353,16 @@ export function App() {
           />
         ) : null}
         {ready && route.name === "job" && !current ? <p>Kjo punë nuk është në këtë telefon.</p> : null}
-        {ready && settings && route.name === "print" && current ? (
+        {ready && settings && route.name === "print" && current && current.kind === "install" && current.sourceOfferId ? (
+          <>
+            <div className="actions no-print" data-testid="print-toolbar">
+              <button type="button" className="btn" onClick={() => commit({ name: "job", id: current.id })}>Mbrapa</button>
+              <button type="button" className="btn gold" data-testid="print-now" onClick={() => window.print()}>Print</button>
+            </div>
+            <WorkDocument job={current} settings={settings} />
+          </>
+        ) : null}
+        {ready && settings && route.name === "print" && current && !(current.kind === "install" && current.sourceOfferId) ? (
           <CustomerPage
             {...jobCustomerView(current, settings)}
             customerName={current.customerName}
@@ -266,10 +375,41 @@ export function App() {
       </main>
       {pendingNav ? (
         <Dialog title="Ndryshime të paruajtura" onClose={() => setPendingNav(null)}>
-          <p>Të dalësh pa i ruajtur?</p>
+          <p>{route.name === "offer" ? "Oferta ka ndryshime. Të ruhet apo të hidhet?" : "Të dalësh pa i ruajtur?"}</p>
           <div className="actions">
-            <button type="button" className="btn danger" onClick={() => { const next = pendingNav; dirtyRef.current = false; if (draft && route.name === "job" && draft.id === route.id) setDraft(null); setPendingNav(null); commit(next); }}>
-              Dil
+            {route.name === "offer" ? (
+              <button type="button" className="btn gold" data-testid="leave-save" onClick={() => {
+                const next = pendingNav;
+                let currentOffer = offers.find((offer) => offer.id === route.id);
+                try {
+                  const draftOffer = JSON.parse(localStorage.getItem("lcp-offer-draft") || "null") as Offer | null;
+                  if (draftOffer?.id === route.id) currentOffer = draftOffer;
+                  localStorage.removeItem("lcp-offer-draft");
+                } catch { /* private mode */ }
+                if (currentOffer) {
+                  void saveOffer(currentOffer);
+                  setOffers((list) => list.map((item) => item.id === currentOffer!.id ? currentOffer! : item));
+                }
+                dirtyRef.current = false;
+                setPendingNav(null);
+                commit(next);
+              }}>Ruaj</button>
+            ) : null}
+            <button type="button" className="btn danger" data-testid="leave-discard" onClick={() => {
+              const next = pendingNav;
+              dirtyRef.current = false;
+              if (draft && route.name === "job" && draft.id === route.id) setDraft(null);
+              if (route.name === "offer") {
+                const id = route.id;
+                try { localStorage.removeItem("lcp-offer-draft"); } catch { /* private mode */ }
+                void getOffers().then((stored) => {
+                  setOffers(stored.some((offer) => offer.id === id) ? stored : stored);
+                });
+              }
+              setPendingNav(null);
+              commit(next);
+            }}>
+              {route.name === "offer" ? "Hidh" : "Dil"}
             </button>
             <button type="button" className="btn" onClick={() => setPendingNav(null)}>Rri</button>
           </div>

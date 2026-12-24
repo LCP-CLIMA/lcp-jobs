@@ -306,6 +306,11 @@ a { color: var(--blue-2); }
 .callout { background: var(--cream); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
 .callout strong { display: block; margin-bottom: 4px; }
 .kv { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.unit-cost { margin: 4px 0 10px; }
+.unit-cost .unit-cost-head { font-weight: 750; color: var(--navy); }
+.unit-cost .unit-cost-head span, .unit-cost .unit-cost-head b { color: var(--navy); font-weight: 750; }
+.unit-cost .unit-cost-line { padding: 2px 0 2px 14px; border-bottom: 0; font-size: 14px; }
+.unit-cost .unit-cost-line span, .unit-cost .unit-cost-line b { color: var(--muted); font-weight: 500; }
 .kv span { color: var(--muted); }
 .links { display: flex; flex-direction: column; gap: 6px; }
 .links a { color: var(--blue-2); }
@@ -350,7 +355,7 @@ a { color: var(--blue-2); }
   overflow: hidden;
   background: #efe6d6;
 }
-.shot img { width: 100%; height: 100%; object-fit: cover; }
+.shot img, .shot video { width: 100%; height: 100%; object-fit: cover; }
 .tag {
   position: absolute;
   left: 6px;
@@ -398,17 +403,53 @@ a { color: var(--blue-2); }
 .pill.bad { color: var(--neg); }
 .report-text { white-space: pre-wrap; font: inherit; margin: 0; }
 
+.customer-print { display: none; }
+.offer-bullets { margin: 8px 0 12px; padding: 0; list-style: none; }
+.offer-bullets li { position: relative; padding: 4px 0 4px 22px; line-height: 1.35; }
+.offer-bullets li::before { content: "•"; position: absolute; left: 0; top: 4px; }
+.customer-print .offer-bullets { display: block; }
+.customer-print .offer-logo { margin-bottom: 28px; clip-path: inset(2px); }
+.offer-cascade { padding-bottom: 72px; }
+.offer-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.offer-pills .chip { min-width: 44px; min-height: 48px; white-space: normal; }
+.offer-pills .chip.from-btu { border-color: #d99a12; box-shadow: inset 0 0 0 2px #f2b01e; }
+.offer-pills .chip.on.from-btu { box-shadow: inset 0 0 0 2px #f2b01e; }
+.btu-badge { display: block; font-size: 11px; font-weight: 700; }
+.head-menu { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+.offer-price-line { display: grid; grid-template-columns: minmax(0, 1fr) 84px auto; gap: 8px; align-items: center; }
+.offer-price-line span { min-width: 0; }
+.offer-price-line input { width: 84px; min-height: 44px; }
+.offer-total-bar { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 10px 12px; border-radius: 14px; background: var(--navy); color: white; font-weight: 700; }
+.price-fold-bar { width: 100%; min-height: 52px; border: 0; background: transparent; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; font-weight: 700; padding: 0; }
+.price-box { border: 1.5px solid var(--line); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.price-box strong { font-size: 16px; }
 .print-sheet { background: white; color: var(--navy); padding: 8px 4px 24px; }
 .print-sheet h1 { font-family: Fraunces, Georgia, serif; margin: 0; font-size: 1.8rem; }
 .sign { margin-top: 28px; }
 .sign-line { width: 220px; border-top: 1px solid #1a241c; margin: 36px 0 8px; }
 .sign em { font-family: Fraunces, Georgia, serif; font-size: 1.4rem; }
 
+.work-document { display: block; }
+.certificate { font-size: 0.92rem; line-height: 1.35; }
+.certificate h3 { margin: 14px 0 6px; font-size: 1rem; }
+.certificate p { margin: 0 0 4px; }
+.certificate .cert-head { color: var(--muted); }
+.cert-section { break-inside: avoid; page-break-inside: avoid; }
+details.stack { display: flex; flex-direction: column; gap: 8px; }
+details summary { cursor: pointer; font-weight: 700; min-height: 44px; }
+.work-document .kv.total-line { overflow: visible; line-height: 1.45; min-height: 48px; align-items: center; padding-top: 10px; padding-bottom: 10px; }
+.work-document .kv.total-line span, .work-document .kv.total-line b { overflow: visible; line-height: 1.45; }
 @media print {
   body { background: white; }
   .app { max-width: none; }
   .no-print { display: none !important; }
+  .work-document { display: block !important; }
+  .certificate { font-size: 10.5px; line-height: 1.28; }
+  .certificate h3 { margin: 8px 0 3px; font-size: 11.5px; }
   .print-sheet { padding: 0; }
+  .offer-screen .screen-form { display: none !important; }
+  .offer-screen .customer-print { display: block !important; }
+  #lcp-version { display: none !important; }
   .money.pos { color: #157a32 !important; }
   .money.neg { color: #c42727 !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { formatDate, lek } from "../lib/format";
+import { cascadeJobMargin } from "../lib/profit";
 import { moneyTotals } from "../lib/simple";
 import type { JobRecord } from "../lib/types";
 import { Money } from "../ui";
@@ -26,7 +27,9 @@ export function ProfitScreen({ jobs, onOpen }: { jobs: JobRecord[]; onOpen: (id:
   const rows = jobs
     .filter((job) => !/^example\b/i.test(job.customerName) && !job.id.startsWith("example-"))
     .filter((job) => monthKey(job.date) === month)
-    .map((job) => ({ job, totals: moneyTotals(job.money) }))
+    .map((job) => ({ job, totals: job.kind === "install" && job.cascadeProfit != null
+      ? { sell: job.cascadeSell || 0, cost: job.cascadeCost || 0, profit: job.cascadeProfit, margin: cascadeJobMargin(job) }
+      : moneyTotals(job.money) }))
     .sort((a, b) => (a.job.date || "").localeCompare(b.job.date || ""));
   const revenue = rows.reduce((sum, row) => sum + row.totals.sell, 0);
   const cost = rows.reduce((sum, row) => sum + row.totals.cost, 0);
