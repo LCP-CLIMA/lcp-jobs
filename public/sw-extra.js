@@ -1,19 +1,31 @@
 var PAGE_CACHE = "lcp-jobs-v24.4.1-pages";
-var INDEX = "/lcp-jobs/index.html";
 var NAV_TIMEOUT_MS = 2500;
+
+function appBasePath() {
+  var path = new URL("./", self.location.href).pathname;
+  return path.endsWith("/") ? path : path + "/";
+}
+
+function indexUrl() {
+  return new URL("index.html", self.location.href).href;
+}
 
 function isAppNavigation(request) {
   if (!request || request.mode !== "navigate") return false;
   var url = new URL(request.url);
-  return url.origin === self.location.origin && (url.pathname === "/lcp-jobs" || url.pathname.indexOf("/lcp-jobs/") === 0);
+  if (url.origin !== self.location.origin) return false;
+  var base = appBasePath();
+  var root = base.slice(0, -1) || "/";
+  return url.pathname === root || url.pathname.indexOf(base) === 0;
 }
 
 function cachedPage(request) {
+  var index = indexUrl();
   return caches.open(PAGE_CACHE).then(function (cache) {
-    return cache.match(INDEX);
+    return cache.match(index);
   }).then(function (page) {
     if (page) return page;
-    return caches.match(INDEX).then(function (precached) {
+    return caches.match(index).then(function (precached) {
       if (precached) return precached;
       return caches.match(request, { ignoreSearch: true });
     });
@@ -26,7 +38,7 @@ function networkPage(request) {
   return fetch(url.toString(), { cache: "no-store", credentials: "same-origin", redirect: "follow" }).then(function (response) {
     if (!response || !response.ok) throw new Error("network");
     var copy = response.clone();
-    caches.open(PAGE_CACHE).then(function (cache) { return cache.put(INDEX, copy); });
+    caches.open(PAGE_CACHE).then(function (cache) { return cache.put(indexUrl(), copy); });
     return response;
   });
 }

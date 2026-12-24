@@ -3,7 +3,8 @@ import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
-  base: "/lcp-jobs/",
+  // Relative base so the same build works at / (Grok Build) and /lcp-jobs/ (GitHub Pages).
+  base: "./",
   plugins: [
     react(),
     VitePWA({
@@ -16,8 +17,8 @@ export default defineConfig({
         theme_color: "#0a1f33",
         background_color: "#0a1f33",
         display: "standalone",
-        start_url: "/lcp-jobs/",
-        scope: "/lcp-jobs/",
+        start_url: "./",
+        scope: "./",
         lang: "en",
         icons: [
           { src: "pwa-192.png", sizes: "192x192", type: "image/png" },
@@ -32,7 +33,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         importScripts: ["sw-extra.js"],
         globPatterns: ["**/*.{js,mjs,css,html,svg,png,jpg,woff,woff2,ico,wasm}"],
-        navigateFallback: "/lcp-jobs/index.html",
+        navigateFallback: "index.html",
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/npm\/(tesseract\.js@|tesseract\.js-core@|@tesseract\.js-data\/)/,
