@@ -282,6 +282,7 @@ export function App() {
             job={current}
             offer={offers.find((offer) => offer.id === current.sourceOfferId)}
             settings={settings}
+            jobs={jobs}
             onSave={(job) => {
               void saveJob(job);
               setJobs((list) => list.map((item) => item.id === job.id ? job : item));

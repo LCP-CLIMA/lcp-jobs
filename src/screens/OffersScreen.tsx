@@ -131,7 +131,7 @@ export function OfferHost({
     };
   }, [dirty, offer]);
   const save = () => {
-    const next = { ...offer, updatedAt: new Date().toISOString() };
+    const next = { ...offer, offerDate: offer.offerDate || offer.date, updatedAt: new Date().toISOString() };
     onSaved(next);
     setOffer(next);
     setBaseline(next);
@@ -363,6 +363,7 @@ function CustomerSheet({ card }: { card: ReturnType<typeof offerCard> }) {
       <img className="offer-logo" src={logo} alt="L.C.P Clima" />
       <h2>OFERTË</h2>
       <p>{card.date}</p>
+      <p data-testid="offer-expiry">Vlen deri më {card.expiry}</p>
       <p><b>Emri:</b> {card.name}</p>
       <p><b>Adresa:</b> {card.address}</p>
       <p><b>Telefoni:</b> {card.phone}</p>

@@ -4,7 +4,7 @@ import { inverterLabel } from "./offer";
 import { emptyMoney, withMoney } from "./simple";
 import { freshSingle } from "./split";
 import { defaultCalendar } from "./calendar";
-import { defaultWarrantyOptions } from "./offerCascade";
+import { DEFAULT_OFFER_WARRANTY_SUMMARY, defaultWarrantyOptions, OLD_WARRANTY_CONDITION, WARRANTY_CONDITION } from "./offerCascade";
 import { normalizeServiceStatus } from "./status";
 import type { BookItem, InstallJob, JobRecord, Offer, OfferSize, PriceBook, RepairOption, Row, ServiceJob, Settings, Size, WarrantyOption, WarrantyPackage } from "./types";
 
@@ -51,10 +51,12 @@ export function defaultSettings(): Settings {
     companyPhone: "",
     offerInstallText: "Montimi i përfshirë falas",
     offerWarrantyText: "Garanci 10-vjeçare për rrjedhjet e gazit në lidhjet e punuara nga LCP Clima",
-    offerWarrantyCondition: "Garancia 10-vjeçare vlen vetëm nëse mirëmbajtja vjetore kryhet rregullisht nga LCP Clima.",
+    offerWarrantyCondition: "Garancia e zgjatur e LCP Clima (5-vjeçare dhe 10-vjeçare) vlen vetëm nëse mirëmbajtja vjetore kryhet rregullisht nga LCP Clima (jo nga palë të treta); nëse mirëmbajtja vjetore mungon, kjo garanci e zgjatur bie. (Të drejtat ligjore 2-vjeçare të konsumatorit nuk preken.)",
     offerMembershipText: "1 vit abonim vjetor falas i përfshirë me blerjen: 2 vizita në vit (një para verës dhe një para dimrit); njëra nga vizitat mund të përfshijë pastrim të plotë të sistemit nëse është e nevojshme.",
     offerExtraText: "",
     warrantyOptions: defaultWarrantyOptions(),
+    offerValidDays: 3,
+    offerWarrantySummary: DEFAULT_OFFER_WARRANTY_SUMMARY,
     warrantyPackages: defaultWarrantyPackages(),
     extraWarrantyYear: "25000",
     membershipYear: "6000",
@@ -163,6 +165,7 @@ export function createOffer(size: Offer["size"] = ""): Offer {
     floor: "0",
     elevator: true,
     warrantyOptionId: "opt1",
+    offerDate: todayISO(),
   };
 }
 
@@ -188,6 +191,7 @@ export function normalizeOffer(raw: Partial<Offer> | null | undefined): Offer {
     floor: raw.floor ?? "0",
     elevator: raw.elevator !== false,
     customerVisible: raw.customerVisible ?? {},
+    offerDate: raw.offerDate || raw.date || fresh.offerDate,
   };
 }
 
@@ -450,7 +454,11 @@ export function normalizeSettings(raw: Partial<Settings> | null | undefined): Se
       googleToken: raw.calendar?.googleToken ?? "",
     },
     warrantyOptions: normalizeWarrantyOptions(raw.warrantyOptions, raw.offerWarrantyText),
+    offerValidDays: Number.isFinite(Number(raw.offerValidDays)) && Number(raw.offerValidDays) >= 1 ? Math.floor(Number(raw.offerValidDays)) : base.offerValidDays,
+    offerWarrantySummary: (raw.offerWarrantySummary ?? "").trim() ? raw.offerWarrantySummary : base.offerWarrantySummary,
   };
+  const savedCondition = (raw.offerWarrantyCondition ?? "").trim();
+  if (!savedCondition || savedCondition === OLD_WARRANTY_CONDITION) merged.offerWarrantyCondition = WARRANTY_CONDITION;
   if (raw.visitPriceV2 !== true && (raw.callOut == null || raw.callOut === "" || raw.callOut === "4000")) {
     merged.callOut = base.callOut;
   }

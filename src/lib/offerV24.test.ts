@@ -17,10 +17,11 @@ describe("v24 offer text and acceptance", () => {
     const quote = quoteCascade(offer.cascade, settings);
     const text = customerOfferText(offer, settings);
     const card = offerCard(offer, quote, "22/12/2026", settings);
-    expect(text).toContain("Montim i redaktuar");
+    expect(text).toContain("Montimi i përfshirë falas");
     expect(text).toContain("Rresht shtesë");
-    expect(card.includedLines).toContain("Montim i redaktuar");
+    expect(card.includedLines.some((line) => line.includes("Montimi i përfshirë falas"))).toBe(true);
     expect(includedOfferLines(settings)).toContain("Rresht shtesë");
+    expect(includedOfferLines(settings)).toContain("Montim i redaktuar");
   });
 
   it("keeps the maintenance condition directly under the warranty", () => {
@@ -72,10 +73,11 @@ describe("v24 offer text and acceptance", () => {
     const offer = { ...createOffer("24k"), customerName: "Ana", cascade: { blocks: [block], km: "0", kmRate: "22", otherExpense: "0" } };
     const accepted = acceptCascadeOffer(offer, settings, []);
     const lines = workDocumentLines({ ...accepted.job, workFinished: true, invoiceNo: "A-1", unitWarranty: "3 vjet" }, settings).join("\n");
-    expect(lines).toContain("Fletë pune dhe garancie");
-    expect(lines).toContain("Fatura e Fiskalizuar NIVF: A-1");
+    expect(lines).toContain("CERTIFIKATË PUNE DHE GARANCIE");
+    expect(lines).toContain("Kodi i faturës së fiskalizuar (NIVF): A-1");
     expect(lines).toContain("3 vjet");
-    expect(lines).toContain(WARRANTY_CONDITION);
+    expect(lines).toContain("Të drejtat ligjore 2-vjeçare");
+    expect(lines).not.toContain("Totali i paguar");
     expect(lines).not.toContain("FATURË");
     expect(lines).not.toContain(String(block.units[0].unitBuy));
     expect(lines).not.toContain("Fitimi");
@@ -98,6 +100,7 @@ describe("v24 offer text and acceptance", () => {
     expect(accepted.job.cascadeSnapshot?.blocks[0].heads.length).toBe(2);
     expect(lines).toContain("Koka 1");
     expect(lines).toContain("Njësia e jashtme");
+    expect(lines).not.toContain("Totali i paguar");
   });
 
   it("shows the offer margin on a cascade job profit row", () => {

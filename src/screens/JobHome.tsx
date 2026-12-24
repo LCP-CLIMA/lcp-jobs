@@ -46,6 +46,7 @@ export function JobHome({
         <button key={job.id} type="button" className="job" onClick={() => onOpen(job.id)}>
           <strong>{job.customerName || "Pa emër"}</strong>
           <span className="meta">{formatDate(job.date) || "Pa datë"} · {statusLabel(job.status)} · {job.kind === "service" ? "Servis" : "Montim"}{jobSizeLabel(job) ? ` · ${jobSizeLabel(job)}` : ""}</span>
+          {job.kind === "install" && job.warrantyCode ? <span className="meta" data-testid="certificate-badge">Certifikata gati · {job.warrantyCode}</span> : null}
         </button>
       ))}
       {mode === "offer" && offers.length > 0 ? (

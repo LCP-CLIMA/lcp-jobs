@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { deletePhoto, getPhotos, putPhoto } from "../lib/db";
 import { includeMediaForCustomer, isVideoBlob, MEDIA_FALLBACK_NOTE, MEDIA_SHARE_HINT, mediaShareFile, prepareJobMedia } from "../lib/jobMedia";
+import { ensureCertificate, SUPPLY_OPTIONS } from "../lib/certificate";
 import { customerOfferLines, includedOfferLines, offerCopy } from "../lib/offerCascade";
+import type { JobRecord } from "../lib/types";
 import { isFinished } from "../lib/status";
 import type { InstallJob, Offer, PhotoRecord, Settings } from "../lib/types";
 import { Field } from "../ui";
@@ -33,6 +35,7 @@ export function AcceptedJobScreen({
   job,
   offer,
   settings,
+  jobs = [],
   onSave,
   onUndo,
   onDelete,
@@ -41,12 +44,13 @@ export function AcceptedJobScreen({
   job: InstallJob;
   offer?: Offer;
   settings: Settings;
+  jobs?: JobRecord[];
   onSave: (job: InstallJob) => void;
   onUndo: () => void;
   onDelete: () => void;
   onPrint: () => void;
 }) {
-  const [draft, setDraft] = useState(job);
+  const [draft, setDraft] = useState(() => ensureCertificate(job, jobs));
   const [askUndo, setAskUndo] = useState(false);
   const [askDelete, setAskDelete] = useState(false);
   const [shareNote, setShareNote] = useState("");
@@ -73,8 +77,15 @@ export function AcceptedJobScreen({
   useEffect(() => {
     void getPhotos(job.id).then(setMedia);
   }, [job.id]);
+  useEffect(() => {
+    const ready = ensureCertificate(job, jobs);
+    if (ready.warrantyCode && ready.warrantyCode !== job.warrantyCode) {
+      setDraft(ready);
+      onSave(ready);
+    }
+  }, [job, jobs, onSave]);
   function save(next: InstallJob) {
-    const stamped = { ...next, updatedAt: new Date().toISOString() };
+    const stamped = ensureCertificate({ ...next, updatedAt: new Date().toISOString() }, jobs);
     setDraft(stamped);
     onSave(stamped);
   }
@@ -130,6 +141,7 @@ export function AcceptedJobScreen({
         <p className="hint">{draft.phone} · {draft.address}</p>
         <p>Totali: {all(draft.cascadeSell || 0)}</p>
         <p>Fitimi: {all(draft.cascadeProfit || 0)}</p>
+        {draft.warrantyCode ? <p className="hint" data-testid="certificate-badge">Certifikata gati · {draft.warrantyCode}</p> : null}
         <Field label="Email i klientit">
           <input type="email" data-testid="job-email" value={draft.email || ""} onChange={(event) => save({ ...draft, email: event.target.value })} />
         </Field>
@@ -210,7 +222,45 @@ export function AcceptedJobScreen({
           </label>
           <p className="hint">{MEDIA_SHARE_HINT}</p>
         </div>
+        <details className="stack" data-testid="certificate-extra">
+          <summary>Të dhëna shtesë për certifikatën</summary>
+          <Field label="Përdorimi">
+            <select data-testid="use-type" value={draft.useType || "Familjar"} onChange={(event) => save({ ...draft, useType: event.target.value === "Biznes" ? "Biznes" : "Familjar" })}>
+              <option value="Familjar">Familjar</option>
+              <option value="Biznes">Biznes</option>
+            </select>
+          </Field>
+          <Field label="Furnizimi">
+            <select data-testid="supply-source" value={draft.supplySource || SUPPLY_OPTIONS[0]} onChange={(event) => save({ ...draft, supplySource: event.target.value })}>
+              {SUPPLY_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+            </select>
+          </Field>
+          <Field label="Data e dorëzimit">
+            <input data-testid="handover-date" type="date" value={draft.handoverDate || draft.installDate || draft.date} onChange={(event) => save({ ...draft, handoverDate: event.target.value })} />
+          </Field>
+          <Field label="Azot, bar">
+            <input data-testid="nitrogen-bar" inputMode="decimal" value={draft.nitrogenBar || ""} onChange={(event) => save({ ...draft, nitrogenBar: event.target.value })} />
+          </Field>
+          <Field label="Azot, min">
+            <input data-testid="nitrogen-min" inputMode="decimal" value={draft.nitrogenMin || ""} onChange={(event) => save({ ...draft, nitrogenMin: event.target.value })} />
+          </Field>
+          <Field label="Vakum, min">
+            <input data-testid="vacuum-min" inputMode="decimal" value={draft.vacuumMin || ""} onChange={(event) => save({ ...draft, vacuumMin: event.target.value })} />
+          </Field>
+          <Field label="Temperatura e daljes, °C">
+            <input data-testid="outlet-temp" inputMode="decimal" value={draft.outletTempC || ""} onChange={(event) => save({ ...draft, outletTempC: event.target.value })} />
+          </Field>
+          <label className="check-row">
+            <input data-testid="test-ok" type="checkbox" checked={draft.testOk !== false} onChange={(event) => save({ ...draft, testOk: event.target.checked })} />
+            <span>Prova teknike në rregull</span>
+          </label>
+          <label className="check-row">
+            <input data-testid="marketing-photo-consent" type="checkbox" checked={draft.marketingPhotoConsent === true} onChange={(event) => save({ ...draft, marketingPhotoConsent: event.target.checked })} />
+            <span>Pëlqim për foto montimi pa të dhëna identifikuese (Ligji nr. 124/2024)</span>
+          </label>
+        </details>
         {!finished ? <button type="button" className="btn gold" data-testid="finish-job" onClick={() => save({ ...draft, workFinished: true, status: "done" })}>Puna përfundoi</button> : null}
+        {finished && draft.status !== "paid" ? <button type="button" className="btn gold" data-testid="confirm-payment" onClick={() => save({ ...draft, workFinished: true, status: "paid" })}>Konfirmo pagesën</button> : null}
         {finished ? (
           <div className="actions">
             <button type="button" className="btn" data-testid="print-work" onClick={onPrint}>Print</button>

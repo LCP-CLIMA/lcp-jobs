@@ -28,7 +28,7 @@ describe("v24.3 Gmail compose and job media", () => {
     expect(ios.startsWith("googlegmail:///co?")).toBe(true);
     expect(ios).toContain("account=lcpclima%40gmail.com");
     expect(ios).toContain("to=ana%40example.com");
-    expect(decodeURIComponent(ios)).toContain("Fletë pune dhe garancie - L.C.P CLIMA - Ana");
+    expect(decodeURIComponent(ios)).toContain("Certifikatë pune dhe garancie - L.C.P CLIMA - Ana");
     expect(web.startsWith("https://mail.google.com/mail/?authuser=lcpclima%40gmail.com&view=cm&fs=1")).toBe(true);
     expect(web).toContain("to=ana%40example.com");
     expect(web).toContain("&su=");

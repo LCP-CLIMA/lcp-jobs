@@ -430,6 +430,12 @@ a { color: var(--blue-2); }
 .sign em { font-family: Fraunces, Georgia, serif; font-size: 1.4rem; }
 
 .work-document { display: block; }
+.certificate { font-size: 0.92rem; line-height: 1.35; }
+.certificate h3 { margin: 14px 0 6px; font-size: 1rem; }
+.certificate p { margin: 0 0 4px; }
+.certificate .cert-head { color: var(--muted); }
+details.stack { display: flex; flex-direction: column; gap: 8px; }
+details summary { cursor: pointer; font-weight: 700; min-height: 44px; }
 .work-document .kv.total-line { overflow: visible; line-height: 1.45; min-height: 48px; align-items: center; padding-top: 10px; padding-bottom: 10px; }
 .work-document .kv.total-line span, .work-document .kv.total-line b { overflow: visible; line-height: 1.45; }
 @media print {
@@ -437,6 +443,8 @@ a { color: var(--blue-2); }
   .app { max-width: none; }
   .no-print { display: none !important; }
   .work-document { display: block !important; }
+  .certificate { font-size: 10.5px; line-height: 1.28; }
+  .certificate h3 { margin: 8px 0 3px; font-size: 11.5px; }
   .print-sheet { padding: 0; }
   .offer-screen .screen-form { display: none !important; }
   .offer-screen .customer-print { display: block !important; }

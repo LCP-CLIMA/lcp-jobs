@@ -1,13 +1,16 @@
 import logoUrl from "../assets/logo.jpg";
 import {
   customerOfferLines,
-  includedOfferLines,
+  customerBenefitLines,
+  offerExpiryISO,
   type CascadeQuote,
 } from "./offerCascade";
+import { formatDate } from "./format";
 import type { Offer, Settings } from "./types";
 
 export type OfferCard = {
   date: string;
+  expiry?: string;
   name: string;
   address: string;
   phone: string;
@@ -34,13 +37,14 @@ function money(value: number): string {
 export function offerCard(offer: Offer, quote: CascadeQuote, date: string, settings: Settings): OfferCard {
   return {
     date,
+    expiry: formatDate(offerExpiryISO(offer, settings)),
     name: offer.customerName || "—",
     address: offer.address || "—",
     phone: offer.phone || "—",
     email: (offer.email || "").trim(),
     systems: quote.systems,
     customerLines: customerOfferLines(offer),
-    includedLines: includedOfferLines(settings, offer.warrantyOptionId || "opt1"),
+    includedLines: customerBenefitLines(offer, settings).map((line) => line.replace(/^•\s*/, "")),
     units: quote.units.map((unit) => ({ title: unit.title, model: unit.model, serial: unit.serial })),
     showModel: offer.showModel === true,
     showVat: offer.showVat === true,
@@ -91,7 +95,7 @@ export async function offerPngBlob(card: OfferCard): Promise<Blob> {
   const benefitItems = card.includedLines.map((line) => wrap(ctx, line, inner - 36));
   const systemItems = card.customerLines.map((line) => wrap(ctx, line, inner - 36));
   const lineCount = (items: string[][]) => items.reduce((sum, lines) => sum + lines.length, 0);
-  const height = 980 + (card.email ? 44 : 0) + lineCount(systemItems) * 46 + systemItems.length * 8 + lineCount(benefitItems) * 42 + benefitItems.length * 8 + (card.showVat ? 120 : 40);
+  const height = 1024 + (card.email ? 44 : 0) + lineCount(systemItems) * 46 + systemItems.length * 8 + lineCount(benefitItems) * 42 + benefitItems.length * 8 + (card.showVat ? 120 : 40);
   canvas.width = WIDTH * SCALE;
   canvas.height = height * SCALE;
   ctx.scale(SCALE, SCALE);
@@ -111,7 +115,9 @@ export async function offerPngBlob(card: OfferCard): Promise<Blob> {
   ctx.font = "28px sans-serif";
   ctx.fillStyle = "#4a5f75";
   ctx.fillText(card.date, pad, y);
-  y += 56;
+  y += 36;
+  if (card.expiry) ctx.fillText(`Vlen deri më ${card.expiry}`, pad, y);
+  y += 48;
   ctx.fillStyle = "#0a1f33";
   ctx.font = "32px sans-serif";
   const contact = [`Emri: ${card.name}`, `Adresa: ${card.address}`, `Telefoni: ${card.phone}`];

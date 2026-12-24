@@ -197,6 +197,17 @@ export type InstallJob = JobBase &
   workFinished?: boolean;
   /** When true, finished-job Share/email tries to attach this job's photos and videos. */
   includeMediaForCustomer?: boolean;
+  warrantyCode?: string;
+  handoverDate?: string;
+  useType?: "Familjar" | "Biznes";
+  supplySource?: string;
+  nitrogenBar?: string;
+  nitrogenMin?: string;
+  vacuumMin?: string;
+  outletTempC?: string;
+  testOk?: boolean;
+  marketingPhotoConsent?: boolean;
+  warrantyOptionId?: string;
 };
 
 export type ServiceJob = JobBase & {
@@ -341,6 +352,8 @@ export type Offer = {
   acceptedJobId?: string;
   /** Selected warranty option. Missing means Option 1. */
   warrantyOptionId?: string;
+  /** Offer issue date YYYY-MM-DD. Missing uses `date`. */
+  offerDate?: string;
 };
 
 export type OfferPower = "9k" | "12k" | "18k" | "24k";
@@ -563,6 +576,10 @@ export type Settings = {
   offerExtraText?: string;
   /** Editable warranty choices shown on the offer. Missing uses the built-in three options. */
   warrantyOptions?: WarrantyOption[];
+  /** Offer validity in days. Missing means 3. */
+  offerValidDays?: number;
+  /** Short customer offer warranty block. Supports {{DAYS}} and {{EXPIRY_DATE}}. */
+  offerWarrantySummary?: string;
 };
 
 export type PhotoRecord = {

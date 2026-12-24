@@ -1,4 +1,4 @@
-import { num } from "./format";
+import { formatDate, num, todayISO } from "./format";
 import type {
   Offer,
   OfferBlock,
@@ -669,7 +669,15 @@ export function installLine(laborTotal: number): string {
   return laborTotal > 0 ? PAID_INSTALL : FREE_INSTALL;
 }
 export const GAS_WARRANTY = "Garanci 10-vjeçare për rrjedhjet e gazit në lidhjet e punuara nga LCP Clima";
-export const WARRANTY_CONDITION = "Garancia 10-vjeçare vlen vetëm nëse mirëmbajtja vjetore kryhet rregullisht nga LCP Clima.";
+export const OLD_WARRANTY_CONDITION = "Garancia 10-vjeçare vlen vetëm nëse mirëmbajtja vjetore kryhet rregullisht nga LCP Clima.";
+export const WARRANTY_CONDITION = "Garancia e zgjatur e LCP Clima (5-vjeçare dhe 10-vjeçare) vlen vetëm nëse mirëmbajtja vjetore kryhet rregullisht nga LCP Clima (jo nga palë të treta); nëse mirëmbajtja vjetore mungon, kjo garanci e zgjatur bie. (Të drejtat ligjore 2-vjeçare të konsumatorit nuk preken.)";
+export const DEFAULT_OFFER_WARRANTY_SUMMARY = `Garancia dhe avantazhet e LCP Clima:
+• Montimi i përfshirë falas + provë teknike me azot dhe vakuum (e regjistruar në certifikatë)
+• 1 vit abonim mirëmbajtjeje falas (2 vizita: para verës dhe para dimrit)
+• Garanci montimi sipas zgjedhjes: 2 vjet standarde, 5 vjet për lidhjet dhe montimin, ose 10 vjet për rrjedhjet e gazit në lidhjet e punuara nga LCP Clima
+• Kopje digjitale e certifikatës e ruajtur nga ne + ndjekje falas e garancisë së pajisjes me furnitorin
+• Kusht i garancisë së zgjatur: Garancia e zgjatur e LCP Clima (5-vjeçare dhe 10-vjeçare) vlen vetëm nëse mirëmbajtja vjetore kryhet rregullisht nga LCP Clima (jo nga palë të treta); nëse mungon, kjo garanci e zgjatur bie. (Të drejtat ligjore 2-vjeçare të konsumatorit nuk preken.)
+• Vlefshmëria e ofertës: Kjo ofertë vlen {{DAYS}} ditë (deri më {{EXPIRY_DATE}}). Pas këtij afati, çmimet, disponueshmëria dhe përfitimet e përfshira nuk garantohen dhe kërkohet ofertë e re.`;
 export const WARRANTY_5 = "Garanci 5-vjeçare për lidhjet dhe montimin e kryer nga LCP Clima";
 export const WARRANTY_2 = "Garanci 2-vjeçare standarde për montimin e kryer nga LCP Clima";
 export const FREE_MEMBERSHIP = "1 vit abonim vjetor falas i përfshirë me blerjen: 2 vizita në vit (një para verës dhe një para dimrit); njëra nga vizitat mund të përfshijë pastrim të plotë të sistemit nëse është e nevojshme.";
@@ -717,12 +725,20 @@ export function isTenYearWarranty(text: string, optionId?: string): boolean {
   return optionId === "opt1" && /10/.test(value);
 }
 
+/** True for the 5-year and 10-year LCP Clima tiers. The statutory 2-year tier stays uncovered by this rule. */
+export function isExtendedWarranty(text: string, optionId?: string): boolean {
+  if (optionId === "opt1" || optionId === "opt2") return true;
+  const value = text || "";
+  if (isTenYearWarranty(value, optionId)) return true;
+  return /5\s*[-–]?\s*vje[çc]|5\s*vjet|5[\s-]*year/i.test(value);
+}
+
 export function offerCopy(settings: Settings, optionId?: string): OfferCopy {
   const warranty = optionId
     ? selectedWarranty(settings, optionId).text.trim()
     : (settings.offerWarrantyText ?? GAS_WARRANTY).trim();
   const condition = (settings.offerWarrantyCondition ?? "").trim() || WARRANTY_CONDITION;
-  const showCondition = optionId ? Boolean(warranty) && isTenYearWarranty(warranty, optionId) : Boolean(warranty);
+  const showCondition = optionId ? Boolean(warranty) && isExtendedWarranty(warranty, optionId) : Boolean(warranty);
   return {
     install: (settings.offerInstallText ?? FREE_INSTALL).trim(),
     warranty,
@@ -745,6 +761,43 @@ export function includedOfferLines(settings: Settings, optionId?: string): strin
   return lines;
 }
 
+export function offerValidDaysOf(settings: Settings): number {
+  const days = Math.floor(Number(settings.offerValidDays));
+  return Number.isFinite(days) && days >= 1 ? days : 3;
+}
+
+export function offerDateOf(offer: Offer): string {
+  const raw = (offer.offerDate || offer.date || todayISO()).slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : todayISO();
+}
+
+export function addDaysISO(iso: string, days: number): string {
+  const [year, month, day] = iso.slice(0, 10).split("-").map(Number);
+  const date = new Date(year, (month || 1) - 1, day || 1);
+  date.setDate(date.getDate() + days);
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${mm}-${dd}`;
+}
+
+export function offerExpiryISO(offer: Offer, settings: Settings): string {
+  return addDaysISO(offerDateOf(offer), offerValidDaysOf(settings));
+}
+
+export function fillOfferSummary(offer: Offer, settings: Settings): string {
+  const template = (settings.offerWarrantySummary ?? DEFAULT_OFFER_WARRANTY_SUMMARY).trim() || DEFAULT_OFFER_WARRANTY_SUMMARY;
+  return template
+    .replaceAll("{{DAYS}}", String(offerValidDaysOf(settings)))
+    .replaceAll("{{EXPIRY_DATE}}", formatDate(offerExpiryISO(offer, settings)));
+}
+
+/** Customer-facing benefit block. Uses the short protective summary so warranty bullets are not repeated. */
+export function customerBenefitLines(offer: Offer, settings: Settings): string[] {
+  const summary = fillOfferSummary(offer, settings).split("\n").map((line) => line.trim()).filter(Boolean);
+  const extra = offerCopy(settings, offer.warrantyOptionId || "opt1").extra;
+  return [...summary, ...extra];
+}
+
 export function customerOfferText(offer: Offer, settings: Settings): string {
   const cascade = offer.cascade;
   if (!cascade) return "";
@@ -759,7 +812,7 @@ export function customerOfferText(offer: Offer, settings: Settings): string {
   ];
   if (email) lines.push(`Email: ${email}`);
   lines.push(...customerOfferLines(offer).map((line) => `• ${line}`));
-  for (const line of includedOfferLines(settings, offer.warrantyOptionId || "opt1")) lines.push(`• ${line}`);
+  for (const line of customerBenefitLines(offer, settings)) lines.push(line.startsWith("•") || line.endsWith(":") ? line : `• ${line}`);
   if (offer.showVat) {
     lines.push(`Çmimi pa TVSH: ${all(quote.customerNet)}`, `TVSH 21%: ${all(quote.customerVat)}`);
   }

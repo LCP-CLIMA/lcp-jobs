@@ -86,6 +86,7 @@ async function load(): Promise<Loaded> {
     }
   }
   const settings = normalizeSettings((await db.get("kv", "settings"))?.value);
+  await db.put("kv", { key: "settings", value: settings });
   const jobs = (await db.getAll("jobs")).map((job) => normalizeJob(job));
   const bookings = await readBookings(db);
   const persisted = await persistStorage();
@@ -137,6 +138,7 @@ export async function getAllJobs(): Promise<JobRecord[]> {
 export async function readNow(): Promise<Loaded> {
   const db = await database();
   const settings = normalizeSettings((await db.get("kv", "settings"))?.value);
+  await db.put("kv", { key: "settings", value: settings });
   const jobs = (await db.getAll("jobs")).map((job) => normalizeJob(job));
   const bookings = await readBookings(db);
   let persisted: boolean | null = null;

@@ -3,8 +3,6 @@ import { createOffer, defaultSettings } from "./defaults";
 import { offerCard } from "./offerImage";
 import {
   FREE_INSTALL,
-  FREE_MEMBERSHIP,
-  GAS_WARRANTY,
   customerOfferLines,
   customerOfferText,
   customerSystemLines,
@@ -128,9 +126,9 @@ describe("offer cascade", () => {
     expect(text).toContain("Modeli: RAS-18");
     expect(text).toContain("Nr. serial: SN1");
     expect(text).toContain(FREE_INSTALL);
-    expect(text).toContain(GAS_WARRANTY);
-    expect(text).toContain(FREE_MEMBERSHIP);
-    expect(text).toContain("2 vizita në vit");
+    expect(text).toContain("10 vjet për rrjedhjet e gazit në lidhjet e punuara nga LCP Clima");
+    expect(text).toContain("1 vit abonim mirëmbajtjeje falas");
+    expect(text).toContain("2 vizita");
     expect(text).toContain("TVSH 21%");
     expect(text).toContain("Çmimi pa TVSH");
     expect(text).not.toContain("Çmimi i blerjes");

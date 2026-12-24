@@ -238,8 +238,17 @@ export function SettingsScreen({
               update({ offerWarrantyText, warrantyOptions });
             }} />
           </Field>
-          <Field label="Kushti i garancisë">
+          <Field label="Kushti i garancisë së zgjatur">
             <textarea data-testid="offer-condition-text" value={settings.offerWarrantyCondition ?? ""} onChange={(event) => update({ offerWarrantyCondition: event.target.value })} />
+          </Field>
+          <Field label="Vlefshmëria e ofertës, ditë">
+            <input data-testid="offer-valid-days" inputMode="numeric" value={String(settings.offerValidDays ?? 3)} onChange={(event) => {
+              const days = Math.floor(Number(event.target.value.replace(/\D/g, "")));
+              update({ offerValidDays: days >= 1 ? days : 1 });
+            }} />
+          </Field>
+          <Field label="Përmbledhja e garancisë për ofertën">
+            <textarea data-testid="offer-warranty-summary" value={settings.offerWarrantySummary ?? ""} onChange={(event) => update({ offerWarrantySummary: event.target.value })} />
           </Field>
           <div className="stack" data-testid="warranty-options-settings">
             <h3>Opsionet e garancisë</h3>
@@ -274,6 +283,8 @@ export function SettingsScreen({
                   offerMembershipText: fresh.offerMembershipText,
                   offerExtraText: "",
                   warrantyOptions: defaultWarrantyOptions(),
+                  offerValidDays: fresh.offerValidDays,
+                  offerWarrantySummary: fresh.offerWarrantySummary,
                 };
                 window.clearTimeout(timer.current);
                 queued.current = null;

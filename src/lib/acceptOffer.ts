@@ -35,6 +35,11 @@ export function acceptCascadeOffer(offer: Offer, settings: Settings, jobs: JobRe
     cascadeNet: quote.customerNet,
     jobWarranty: copy.warranty,
     jobWarrantyCondition: copy.condition,
+    warrantyOptionId: offer.warrantyOptionId || "opt1",
+    useType: "Familjar",
+    supplySource: "Pajisje & tubacion nga LCP Clima",
+    testOk: true,
+    marketingPhotoConsent: false,
     showVatOnQuote: offer.showVat === true,
     money: {
       ...base.money!,
