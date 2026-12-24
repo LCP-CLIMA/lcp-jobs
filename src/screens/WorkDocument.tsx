@@ -9,13 +9,12 @@ export function workDocumentLines(job: InstallJob, settings: Settings): string[]
 
 export function WorkDocument({ job, settings }: { job: InstallJob; settings: Settings }) {
   const lines = workDocumentLines(job, settings);
-  const sections = lines.filter((line) => /^\d\./.test(line) || line === "CERTIFIKATË PUNE DHE GARANCIE" || line.startsWith("5. PËRJASHTIMET"));
   return (
     <article className="print-sheet work-document certificate" data-testid="work-document">
       <img className="offer-logo" src={logo} alt="L.C.P Clima" />
       {lines.map((line, index) => {
         if (index < 3) return <p key={`${index}-${line}`} className="cert-head">{line}</p>;
-        if (line === "CERTIFIKATË PUNE DHE GARANCIE" || sections.includes(line) || /^\d\./.test(line)) {
+        if (line === "CERTIFIKATË PUNE DHE GARANCIE" || /^[1-8]\. [A-ZÇË]/.test(line) && line === line.toUpperCase()) {
           return <h3 key={`${index}-${line}`}>{line}</h3>;
         }
         return <p key={`${index}-${line}`}>{line}</p>;
