@@ -190,17 +190,55 @@ export async function deletePhoto(id: string): Promise<void> {
   await db.delete("photos", id);
 }
 
-export async function replaceAll(input: { jobs: JobRecord[]; settings: Settings; photos: PhotoRecord[]; offers?: Offer[] }): Promise<void> {
+export async function replaceAll(input: { jobs: JobRecord[]; settings: Settings; photos: PhotoRecord[]; offers?: Offer[]; bookings?: Booking[] }): Promise<void> {
   const db = await database();
-  const tx = db.transaction(["jobs", "photos", "offers", "kv"], "readwrite");
+  const tx = db.transaction(["jobs", "photos", "offers", "kv", "bookings"], "readwrite");
   await tx.objectStore("jobs").clear();
   await tx.objectStore("photos").clear();
   await tx.objectStore("offers").clear();
+  if (input.bookings) await tx.objectStore("bookings").clear();
   for (const job of input.jobs) tx.objectStore("jobs").put(normalizeJob(job));
   for (const photo of input.photos) tx.objectStore("photos").put(photo);
   for (const offer of input.offers ?? []) tx.objectStore("offers").put(normalizeOffer(offer));
+  for (const booking of input.bookings ?? []) tx.objectStore("bookings").put(booking);
   tx.objectStore("kv").put({ key: "settings", value: normalizeSettings(input.settings) });
   await tx.done;
+  if (input.bookings) cacheBookings(input.bookings);
+}
+
+/** Add backup records whose ids are not already on this phone. Existing records stay. */
+export async function mergeAll(input: { jobs: JobRecord[]; settings: Settings; photos: PhotoRecord[]; offers?: Offer[]; bookings?: Booking[] }): Promise<void> {
+  const db = await database();
+  const jobIds = new Set((await db.getAllKeys("jobs")).map(String));
+  const photoIds = new Set((await db.getAllKeys("photos")).map(String));
+  const offerIds = new Set((await db.getAllKeys("offers")).map(String));
+  const bookingIds = new Set((await db.getAllKeys("bookings")).map(String));
+  const tx = db.transaction(["jobs", "photos", "offers", "bookings"], "readwrite");
+  for (const job of input.jobs) {
+    if (!jobIds.has(job.id)) tx.objectStore("jobs").put(normalizeJob(job));
+  }
+  for (const photo of input.photos) {
+    if (!photoIds.has(photo.id)) tx.objectStore("photos").put(photo);
+  }
+  for (const offer of input.offers ?? []) {
+    if (!offerIds.has(offer.id)) tx.objectStore("offers").put(normalizeOffer(offer));
+  }
+  for (const booking of input.bookings ?? []) {
+    if (!bookingIds.has(booking.id)) tx.objectStore("bookings").put(booking);
+  }
+  await tx.done;
+  cacheBookings(await db.getAll("bookings"));
+}
+
+export async function clearAppData(): Promise<void> {
+  const db = await database();
+  const tx = db.transaction(["jobs", "photos", "offers", "bookings"], "readwrite");
+  await tx.objectStore("jobs").clear();
+  await tx.objectStore("photos").clear();
+  await tx.objectStore("offers").clear();
+  await tx.objectStore("bookings").clear();
+  await tx.done;
+  cacheBookings([]);
 }
 
 export async function getOffers(): Promise<Offer[]> {

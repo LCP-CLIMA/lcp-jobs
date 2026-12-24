@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { buildBackup, readBackup, shareOrDownload } from "../lib/backup";
-import { askPersist, getAllPhotos, getOffers, replaceAll, saveSettings, storageEstimate } from "../lib/db";
+import { BACKUP_BAD_FILE, backupAgeWarning, buildBackup, buildJsonBackup, lastBackupAt, markBackupExported, readBackup, shareOrDownload, applyLocalStorage } from "../lib/backup";
+import { askPersist, getAllPhotos, getBookings, getOffers, mergeAll, replaceAll, saveSettings, storageEstimate } from "../lib/db";
+import { formatDate } from "../lib/format";
 import { APP_VERSION } from "../lib/version";
 import { defaultSettings } from "../lib/defaults";
 import { defaultWarrantyOptions, warrantyOptionsOf } from "../lib/offerCascade";
@@ -30,7 +31,8 @@ export function SettingsScreen({
   const [message, setMessage] = useState("");
   const [askReset, setAskReset] = useState(false);
   const [pending, setPending] = useState<Awaited<ReturnType<typeof readBackup>> | null>(null);
-  const [readyFile, setReadyFile] = useState<{ blob: Blob; name: string } | null>(null);
+  const [askReplace, setAskReplace] = useState(false);
+  const [backupTick, setBackupTick] = useState(0);
   const [storage, setStorage] = useState("");
   const queued = useRef<Settings | null>(null);
   const timer = useRef(0);
@@ -343,48 +345,60 @@ export function SettingsScreen({
         </div>
       </Section>
 
-      <Section title="Kopje rezervë" caption="Gjithçka ruhet në këtë telefon. Eksporto një kopje dhe mbaje te Dosjet, email-i ose një telefon tjetër. iPhone mund të fshijë të dhënat e një aplikacioni që nuk hapet për një kohë të gjatë.">
-        <div className="actions">
+      <Section title="Kopje rezervë e të dhënave" caption="Gjithçka ruhet në këtë telefon. Eksporto një kopje dhe mbaje te Dosjet, iCloud, email-i ose një telefon tjetër.">
+        <div className="actions" data-testid="backup-section">
+          <p data-testid="last-backup">{lastBackupAt() ? `Kopja e fundit rezervë: ${formatDate(lastBackupAt())}` : "Asnjë kopje rezervë ende"}</p>
+          {backupAgeWarning() ? <p className="hint" data-testid="backup-warning">{backupAgeWarning()}</p> : null}
           <button
             type="button"
             className="btn primary"
+            data-testid="export-json"
             onClick={() => {
               void (async () => {
                 setMessage("Po përgatitet kopja…");
-                const blob = await buildBackup({ jobs, settings, photos: await getAllPhotos(), offers: await getOffers() });
-                const name = `lcp-clima-backup-${new Date().toISOString().slice(0, 10)}.zip`;
-                setReadyFile({ blob, name });
-                setMessage("Kopja është gati. Shtyp Shpërndaj ose ruaj.");
-              })();
+                const blob = await buildJsonBackup({ jobs, settings, photos: [], offers: await getOffers(), bookings: await getBookings() });
+                const name = `lcp-jobs-${new Date().toISOString().slice(0, 10)}.json`;
+                await shareOrDownload(blob, name);
+                markBackupExported();
+                setBackupTick((value) => value + 1);
+                setMessage("Kopja u nda ose u ruajt.");
+              })().catch(() => setMessage("Kopja nuk u ruajt."));
             }}
           >
-            Eksporto kopjen
+            Eksporto të dhënat (pa foto/video)
           </button>
-          {readyFile ? (
-            <button
-              type="button"
-              className="btn gold"
-              onClick={() => {
-                void shareOrDownload(readyFile.blob, readyFile.name).then(
-                  () => setMessage("Kopja u nda ose u ruajt."),
-                  () => setMessage("Shpërndarja u anulua."),
-                );
-              }}
-            >
-              Shpërndaj ose ruaj skedarin
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="btn"
+            data-testid="export-full"
+            onClick={() => {
+              void (async () => {
+                setMessage("Po përgatitet kopja e plotë…");
+                const photos = await getAllPhotos();
+                const blob = await buildBackup({ jobs, settings, photos, offers: await getOffers(), bookings: await getBookings() });
+                if (blob.size > 40_000_000) setMessage("Kopja është e madhe. Mbaje telefonin hapur derisa të ruhet.");
+                const name = `lcp-jobs-${new Date().toISOString().slice(0, 10)}.zip`;
+                await shareOrDownload(blob, name);
+                markBackupExported();
+                setBackupTick((value) => value + 1);
+                setMessage(blob.size > 40_000_000 ? "Kopja e plotë u ruajt. Skedari është i madh." : "Kopja e plotë u nda ose u ruajt.");
+              })().catch(() => setMessage("Kopja nuk u ruajt."));
+            }}
+          >
+            Eksporto kopje të plotë (me foto/video)
+          </button>
           <label className="btn">
-            Importo kopjen
+            Rikthe nga kopja rezervë
             <input
               type="file"
-              accept=".zip,application/zip"
+              accept=".json,.zip,application/json,application/zip"
               hidden
+              data-testid="restore-backup"
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
                 if (!file) return;
-                void readBackup(file).then(setPending).catch(() => setMessage("Nuk u lexua ai skedar."));
+                void readBackup(file).then((bundle) => { setPending(bundle); setAskReplace(false); }).catch(() => setMessage(BACKUP_BAD_FILE));
               }}
             />
           </label>
@@ -408,26 +422,52 @@ export function SettingsScreen({
       </Section>
 
       {pending ? (
-        <div className="card">
-          <h2>Të zëvendësohet gjithçka në këtë telefon?</h2>
-          <p>Skedari ka {pending.jobs.length} punë dhe {pending.photos.length} foto. Kjo fshin punët në këtë telefon.</p>
+        <div className="card" data-testid="restore-preview">
+          <h2>Kopja rezervë</h2>
+          <p>Data e eksportit: {pending.exportedAt ? formatDate(pending.exportedAt) : "e panjohur"}</p>
+          <p>Punë: {pending.jobs.length}</p>
+          <p>Foto / video: {pending.photos.length}</p>
           <div className="actions">
             <button
               type="button"
-              className="btn danger"
+              className="btn"
+              data-testid="restore-merge"
               onClick={() => {
-                void replaceAll(pending).then(() => {
+                void mergeAll(pending).then(() => {
+                  applyLocalStorage(pending.localStorage, "merge");
                   setPending(null);
                   onImported();
                 });
               }}
             >
-              Zëvendëso
+              Bashko (ruaj punët ekzistuese)
             </button>
-            <button type="button" className="btn" onClick={() => setPending(null)}>Anulo</button>
+            <button type="button" className="btn danger" data-testid="restore-replace" onClick={() => setAskReplace(true)}>Zëvendëso të gjitha</button>
+            {askReplace ? (
+              <div className="callout">
+                <p>Kjo fshin punët, ofertat, kalendarin dhe fotot në këtë telefon dhe i zëvendëson me kopjen. Të vazhdohet?</p>
+                <button
+                  type="button"
+                  className="btn danger"
+                  data-testid="confirm-replace"
+                  onClick={() => {
+                    void replaceAll(pending).then(() => {
+                      applyLocalStorage(pending.localStorage, "replace");
+                      setPending(null);
+                      setAskReplace(false);
+                      onImported();
+                    });
+                  }}
+                >
+                  Po, zëvendëso të gjitha
+                </button>
+              </div>
+            ) : null}
+            <button type="button" className="btn" onClick={() => { setPending(null); setAskReplace(false); }}>Anulo</button>
           </div>
         </div>
       ) : null}
+      <span hidden>{backupTick}</span>
     </div>
   );
 }

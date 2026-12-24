@@ -242,12 +242,12 @@ function addressClause(address: string): string {
 
 export function confirmWhatsAppText(booking: Pick<Booking, "customerName" | "service" | "date" | "start" | "address">): string {
   const name = booking.customerName.trim() || "klient";
-  return `Përshëndetje ${name}, konfirmojmë terminin tuaj me L.C.P CLIMA për ${SERVICE_LABEL[booking.service]} më ${formatDate(booking.date)} në orën ${booking.start}${addressClause(booking.address)}. Për çdo ndryshim na shkruani ose na telefononi në +355 69 852 7648. Faleminderit!`;
+  return `Përshëndetje ${name}, konfirmojmë rezervimin tuaj me L.C.P CLIMA për ${SERVICE_LABEL[booking.service]} më ${formatDate(booking.date)} në orën ${booking.start}${addressClause(booking.address)}. Për çdo ndryshim na shkruani ose na telefononi në +355 69 852 7648. Faleminderit!`;
 }
 
 export function reminderWhatsAppText(booking: Pick<Booking, "customerName" | "service" | "date" | "start" | "address">): string {
   const name = booking.customerName.trim() || "klient";
-  return `Përshëndetje ${name}, ju kujtojmë terminin tuaj me L.C.P CLIMA për ${SERVICE_LABEL[booking.service]} më ${formatDate(booking.date)} në orën ${booking.start}${addressClause(booking.address)}. Ju lutemi na konfirmoni nëse orari mbetet në fuqi. Faleminderit!`;
+  return `Përshëndetje ${name}, ju kujtojmë rezervimin tuaj me L.C.P CLIMA për ${SERVICE_LABEL[booking.service]} më ${formatDate(booking.date)} në orën ${booking.start}${addressClause(booking.address)}. Ju lutemi na konfirmoni nëse orari mbetet në fuqi. Faleminderit!`;
 }
 
 export type WaKind = "confirm" | "reminder";
