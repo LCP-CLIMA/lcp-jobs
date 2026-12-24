@@ -24,6 +24,7 @@ export type Loaded = {
   settings: Settings;
   persisted: boolean | null;
   bookings: Booking[];
+  offers: Offer[];
 };
 
 let opening: Promise<IDBPDatabase<Schema>> | null = null;
@@ -89,8 +90,9 @@ async function load(): Promise<Loaded> {
   await db.put("kv", { key: "settings", value: settings });
   const jobs = (await db.getAll("jobs")).map((job) => normalizeJob(job));
   const bookings = await readBookings(db);
+  const offers = (await db.getAll("offers")).map((offer) => normalizeOffer(offer)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const persisted = await persistStorage();
-  return { jobs, settings, persisted, bookings };
+  return { jobs, settings, persisted, bookings, offers };
 }
 
 function cacheBookings(bookings: Booking[]) {
@@ -141,13 +143,14 @@ export async function readNow(): Promise<Loaded> {
   await db.put("kv", { key: "settings", value: settings });
   const jobs = (await db.getAll("jobs")).map((job) => normalizeJob(job));
   const bookings = await readBookings(db);
+  const offers = (await db.getAll("offers")).map((offer) => normalizeOffer(offer)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   let persisted: boolean | null = null;
   try {
     persisted = (await navigator.storage?.persisted?.()) ?? null;
   } catch {
     persisted = null;
   }
-  return { jobs, settings, persisted, bookings };
+  return { jobs, settings, persisted, bookings, offers };
 }
 
 export async function saveJob(job: JobRecord): Promise<void> {

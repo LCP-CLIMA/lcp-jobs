@@ -24,6 +24,7 @@ export function acceptCascadeOffer(offer: Offer, settings: Settings, jobs: JobRe
     date: offer.date,
     status: "scheduled",
     brand,
+    model: offer.cascade.blocks.flatMap((block) => block.kind === "single" ? block.units.map((unit) => unit.model || "") : [block.outdoorModel || "", ...block.heads.map((head) => head.model || "")]).filter(Boolean).join(", "),
     sourceOfferId: offer.id,
     cascadeSnapshot: structuredClone(offer.cascade),
     cascadeShowVat: offer.showVat === true,

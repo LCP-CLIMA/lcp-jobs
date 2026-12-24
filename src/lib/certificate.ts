@@ -96,6 +96,7 @@ export function certificateLines(job: InstallJob, settings: Settings): string[] 
     const serial = job.headSerials?.[line] || (line.includes("jashtme") ? job.serial : "");
     lines.push(serial ? `${line} · Nr. serial: ${serial}` : line);
   }
+  if ((job.model || "").trim()) lines.push(`Modeli: ${job.model.trim()}`);
   if (job.cascadeSnapshot?.blocks.some((block) => block.kind === "single") && (job.serial || "").trim()) {
     lines.push(`Nr. serial i njësisë së jashtme: ${job.serial.trim()}`);
   }

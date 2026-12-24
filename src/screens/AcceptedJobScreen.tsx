@@ -7,7 +7,7 @@ import type { JobRecord } from "../lib/types";
 import { isFinished } from "../lib/status";
 import type { InstallJob, Offer, PhotoRecord, Settings } from "../lib/types";
 import { Field } from "../ui";
-import { isIosDevice, WorkDocument, workGmailUrl, workMailParts } from "./WorkDocument";
+import { isIosDevice, WorkDocument, workDocumentLines, workGmailUrl, workMailParts } from "./WorkDocument";
 
 function all(value: number): string {
   return `${Math.round(value).toLocaleString("en-US")} ALL`;
@@ -108,6 +108,8 @@ export function AcceptedJobScreen({
   function openGmail() {
     const ios = isIosDevice(navigator.userAgent, navigator.maxTouchPoints || 0);
     const href = workGmailUrl(draft, settings, ios);
+    const full = workDocumentLines(draft, settings).join("\n");
+    void navigator.clipboard?.writeText(full).catch(() => undefined);
     if (ios) window.location.href = href;
     else window.open(href, "_blank", "noopener");
   }
@@ -127,18 +129,28 @@ export function AcceptedJobScreen({
         /* fall through to the Gmail note */
       }
       setShareNote(MEDIA_FALLBACK_NOTE);
-      if (kind === "email") openGmail();
-      else void shareWork(draft, settings).then((note) => setShareNote(`${MEDIA_FALLBACK_NOTE} ${note}`));
+      if (kind === "email") {
+        openGmail();
+        setShareNote(`${MEDIA_FALLBACK_NOTE} Email-i u hap me përmbledhje të shkurtër; për certifikatën e plotë shtyp Print → Ruaj si PDF dhe bashkëngjite.`);
+      } else void shareWork(draft, settings).then((note) => setShareNote(`${MEDIA_FALLBACK_NOTE} ${note}`));
       return;
     }
-    if (kind === "email") openGmail();
-    else void shareWork(draft, settings).then(setShareNote);
+    if (kind === "email") {
+      openGmail();
+      setShareNote("Email-i u hap me përmbledhje të shkurtër; për certifikatën e plotë shtyp Print → Ruaj si PDF dhe bashkëngjite.");
+    } else void shareWork(draft, settings).then(setShareNote);
   }
   return (
     <div className="stack" data-testid="accepted-job">
       <section className="card stack no-print">
         <h2>{draft.customerName || "Pa emër"}</h2>
-        <p className="hint">{draft.phone} · {draft.address}</p>
+        <p className="hint">{draft.phone}</p>
+        <Field label="Adresa">
+          <textarea data-testid="job-address" value={draft.address || ""} onChange={(event) => save({ ...draft, address: event.target.value })} />
+        </Field>
+        <Field label="Modeli">
+          <input data-testid="job-model" value={draft.model || ""} onChange={(event) => save({ ...draft, model: event.target.value })} />
+        </Field>
         <p>Totali: {all(draft.cascadeSell || 0)}</p>
         <p>Fitimi: {all(draft.cascadeProfit || 0)}</p>
         {draft.warrantyCode ? <p className="hint" data-testid="certificate-badge">Certifikata gati · {draft.warrantyCode}</p> : null}

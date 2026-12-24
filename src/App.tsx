@@ -69,9 +69,11 @@ export function App() {
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [pendingNav, setPendingNav] = useState<Route | null>(null);
   const dirtyRef = useRef(false);
+  const jobsRef = useRef<JobRecord[]>([]);
   const routeRef = useRef(route);
   routeRef.current = route;
   const onDirty = useCallback((dirty: boolean) => { dirtyRef.current = dirty; }, []);
+  useEffect(() => { jobsRef.current = jobs; }, [jobs]);
 
   useEffect(() => {
     const onHash = () => {
@@ -87,6 +89,7 @@ export function App() {
     void loadApp().then(
       async (data) => {
         setJobs(data.jobs);
+        jobsRef.current = data.jobs;
         let settings = data.settings;
         try {
           localStorage.removeItem("lcp-google-url");
@@ -245,11 +248,17 @@ export function App() {
               }}
               onOpenJob={(id) => commit({ name: "job", id })}
               onAccept={(offer) => {
-                const result = acceptCascadeOffer(offer, settings, jobs);
+                const result = acceptCascadeOffer(offer, settings, jobsRef.current);
                 void saveOffer(result.offer);
                 if (result.created) void saveJob(result.job);
                 setOffers((list) => list.map((item) => item.id === result.offer.id ? result.offer : item));
-                if (result.created) setJobs((list) => [result.job, ...list]);
+                setJobs((list) => {
+                  const next = list.some((item) => item.id === result.job.id || (item.kind === "install" && item.sourceOfferId === offer.id))
+                    ? list.map((item) => item.id === result.job.id || (item.kind === "install" && item.sourceOfferId === offer.id) ? result.job : item)
+                    : [result.job, ...list];
+                  jobsRef.current = next;
+                  return next;
+                });
                 commit({ name: "job", id: result.job.id });
               }}
               onDelete={() => {
@@ -270,7 +279,10 @@ export function App() {
             onImported={() => {
               void readNow().then((data) => {
                 setJobs(data.jobs);
+                jobsRef.current = data.jobs;
                 setSettings(data.settings);
+                setOffers(data.offers);
+                setBookings(data.bookings);
                 go({ name: "main", tab: "jobs" });
               });
             }}
@@ -285,7 +297,11 @@ export function App() {
             jobs={jobs}
             onSave={(job) => {
               void saveJob(job);
-              setJobs((list) => list.map((item) => item.id === job.id ? job : item));
+              setJobs((list) => {
+                const next = list.map((item) => item.id === job.id ? job : item);
+                jobsRef.current = next;
+                return next;
+              });
             }}
             onUndo={() => {
               if (current.kind !== "install" || !undoCascadeAccept(offers.find((offer) => offer.id === current.sourceOfferId) || { id: current.sourceOfferId || "" } as Offer, current)) return;

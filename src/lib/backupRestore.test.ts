@@ -33,7 +33,7 @@ describe("backup export and restore", () => {
     const blob = await buildJsonBackup({ jobs: [job], settings, photos: [], offers: [], bookings: [] });
     const parsed = JSON.parse(await blob.text()) as { appVersion?: string; schemaVersion?: number; exportedAt?: string; jobs: { invoiceNo?: string; warrantyCode?: string }[] };
     expect(parsed.schemaVersion).toBe(3);
-    expect(parsed.appVersion).toContain("v24.4");
+    expect(parsed.appVersion).toContain("v24.4.1");
     expect(parsed.exportedAt).toBeTruthy();
     expect(parsed.jobs[0].invoiceNo).toBe("NIVF-1");
     expect(parsed.jobs[0].warrantyCode).toBe("LCP-2026-0001");

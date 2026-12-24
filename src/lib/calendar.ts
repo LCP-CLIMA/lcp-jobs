@@ -102,8 +102,13 @@ export function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: num
 }
 
 export function jobEntries(jobs: JobRecord[]): Booking[] {
+  const seen = new Set<string>();
   return jobs
-    .filter((job) => job.status !== "quote" && /^\d{4}-\d{2}-\d{2}/.test(job.date || ""))
+    .filter((job) => {
+      if (job.status === "quote" || !/^\d{4}-\d{2}-\d{2}/.test(job.date || "") || seen.has(job.id)) return false;
+      seen.add(job.id);
+      return true;
+    })
     .map((job) => ({
       id: `job-${job.id}`,
       customerName: job.customerName || "Punë",
@@ -134,6 +139,7 @@ export function slotTaken(start: string, end: string, busy: Busy[]): Busy | unde
   const startMin = minutesOf(start);
   const endMin = minutesOf(end);
   return busy.find((item) => {
+    if (item.source === "job" && !item.blocksDay) return false;
     if (item.blocksDay) return true;
     return overlaps(startMin, endMin, minutesOf(item.start), minutesOf(item.start) + item.durationMin);
   });
